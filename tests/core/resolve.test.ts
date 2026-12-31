@@ -4,7 +4,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { git } from "../../src/git/git.js";
 import { classifyNoise } from "../../src/core/noise.js";
-import { resolveLine } from "../../src/core/resolve.js";
+import { resolveLine, resolveLines } from "../../src/core/resolve.js";
 
 /**
  * A fixture repo with the exact history that makes naive blame useless: a real
@@ -129,5 +129,20 @@ describe("resolveLine", () => {
       maxDepth: 10,
     });
     expect(result.chain.filter((s) => s.status === "skipped")).toHaveLength(1);
+  }, 30_000);
+});
+
+describe("resolveLines", () => {
+  it("gives every line the answer it would get on its own, in order", async () => {
+    const total = fs.readFileSync(path.join(root, FILE), "utf8").trimEnd().split("\n").length;
+    const lines = Array.from({ length: total }, (_, i) => total - i);
+    const together = await resolveLines(root, FILE, lines);
+    const alone = await Promise.all(lines.map((line) => resolveLine(root, FILE, line)));
+    expect(together).toEqual(alone);
+    expect(together.map((r) => r.chain[0]!.line)).toEqual(lines);
+  }, 60_000);
+
+  it("fails clearly when a line is past the end of the file", async () => {
+    await expect(resolveLines(root, FILE, [1, 9999])).rejects.toThrow(/9999|has only/);
   }, 30_000);
 });

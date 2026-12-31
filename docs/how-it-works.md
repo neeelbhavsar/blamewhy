@@ -7,6 +7,7 @@ For the short version, see the [README](../README.md#how-it-works).
 | Read the options | [`src/cli/args.ts`](../src/cli/args.ts) |
 | Connect all the steps for one line | [`src/core/explain.ts`](../src/core/explain.ts) |
 | Blame the line and walk back | [`src/core/resolve.ts`](../src/core/resolve.ts) |
+| Find the lines a diff touches | [`src/core/diff.ts`](../src/core/diff.ts) |
 | Decide if a commit is noise | [`src/core/noise.ts`](../src/core/noise.ts) |
 | Get the PR from GitHub | [`src/forge/github.ts`](../src/forge/github.ts) |
 | Match comments to the line | [`src/core/anchor.ts`](../src/core/anchor.ts) |
@@ -54,6 +55,24 @@ compares that with the line's position in the commit that wrote it:
 1. **Direct:** the comment covers the line.
 2. **Nearby:** it's within `--proximity` lines. The distance is shown.
 3. **None:** the PR description and review summaries are shown instead, and labelled.
+
+## Looking up many lines
+
+For a range or a diff, all lines step back through history together, so git runs once per
+file version instead of once per line. Each commit is looked up on GitHub once.
+
+Neighbouring lines go in separate git calls. Git's copy detection looks at whole blocks, so
+blaming lines 280-290 together can give line 283 a different commit than blaming it alone.
+Splitting them keeps the answer the same either way.
+
+## `blamewhy diff`
+
+1. **Pick the base:** `HEAD`, or the commit where your branch left the one you name.
+2. **Find the touched lines:** every line of the base version that you edited or deleted.
+   Staged and unstaged changes both count.
+3. **Explain them** as they were in the base version, grouped by file and commit.
+
+It looks up at most 2,000 lines, and says how many it left out.
 
 ## Caching
 

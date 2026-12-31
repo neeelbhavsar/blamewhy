@@ -53,6 +53,16 @@ export async function blame(
   end: number,
   options: BlameOptions = {},
 ): Promise<BlameLine[]> {
+  return blameRanges(root, file, [[start, end]], options);
+}
+
+/** Blame several line ranges of one file with a single git process. */
+export async function blameRanges(
+  root: string,
+  file: string,
+  ranges: ReadonlyArray<readonly [start: number, end: number]>,
+  options: BlameOptions = {},
+): Promise<BlameLine[]> {
   const {
     rev,
     ignoreWhitespace = true,
@@ -60,7 +70,9 @@ export async function blame(
     useIgnoreRevs = true,
   } = options;
 
-  const args = ["blame", "--porcelain", "-L", `${start},${end}`];
+  // Plain --porcelain omits `previous` and `filename` on a commit's later lines.
+  const args = ["blame", "--line-porcelain"];
+  for (const [start, end] of ranges) args.push("-L", `${start},${end}`);
   if (ignoreWhitespace) args.push("-w");
   if (detectMoves) args.push("-C", "-C", "-C");
   if (useIgnoreRevs) {
@@ -73,7 +85,7 @@ export async function blame(
   return parsePorcelain(await git(root, args));
 }
 
-/** Parse `git blame --porcelain` output into one entry per line. */
+/** Parse `git blame --porcelain` or `--line-porcelain` output into one entry per line. */
 export function parsePorcelain(output: string): BlameLine[] {
   const lines = output.split("\n");
   const results: BlameLine[] = [];

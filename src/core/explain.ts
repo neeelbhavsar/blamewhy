@@ -3,7 +3,8 @@ import { FOREVER, SHORT_TTL, type Cache } from "./cache.js";
 import type { Forge, PullDetail, PullRef, RepoRef } from "../forge/types.js";
 import { ForgeError } from "../forge/github.js";
 import { commitBody } from "./noise.js";
-import { resolveLine, type Resolution, type ResolveOptions } from "./resolve.js";
+import { mapLimit, once } from "./batch.js";
+import { resolveLines, type Resolution, type ResolveOptions } from "./resolve.js";
 
 export interface ExplainTarget {
   file: string;
@@ -70,6 +71,8 @@ export interface ExplainContext {
    * without waiting on more doomed requests. Cached PRs are still used.
    */
   forgeDown?: ForgeError;
+  /** Answers already fetched in this run, so lines can share them. */
+  memo?: Map<string, Promise<unknown>>;
 }
 
 /** Stand-in for a forge that already failed: cache hits work, requests don't. */
@@ -80,6 +83,9 @@ function downForge(name: string, error: ForgeError): Forge {
   return { name, getPullsForCommit: fail, getPullDetail: fail };
 }
 
+/** Commits to look up at once. GitHub discourages heavy parallel use. */
+const PARALLEL_LOOKUPS = 4;
+
 /** Resolve one line all the way to its PR, review threads and linked issues. */
 export async function explainLine(
   root: string,
@@ -88,8 +94,34 @@ export async function explainLine(
   ctx: ExplainContext,
   options: ExplainOptions = {},
 ): Promise<LineExplanation> {
+  const [explanation] = await explainLines(root, file, [line], ctx, options);
+  return explanation!;
+}
+
+/** `explainLine` for many lines of one file, asking about each commit once. */
+export async function explainLines(
+  root: string,
+  file: string,
+  lines: readonly number[],
+  ctx: ExplainContext,
+  options: ExplainOptions = {},
+): Promise<LineExplanation[]> {
+  const resolutions = await resolveLines(root, file, lines, options);
+  return mapLimit(resolutions, PARALLEL_LOOKUPS, (resolution) =>
+    explainResolution(root, file, resolution, ctx, options),
+  );
+}
+
+async function explainResolution(
+  root: string,
+  file: string,
+  resolution: Resolution,
+  ctx: ExplainContext,
+  options: ExplainOptions,
+): Promise<LineExplanation> {
+  const line = resolution.chain[0]!.line;
+  const memo = (ctx.memo ??= new Map());
   const warnings: string[] = [];
-  const resolution = await resolveLine(root, file, line, options);
 
   if (resolution.truncated) {
     warnings.push(
@@ -112,12 +144,13 @@ export async function explainLine(
     warnings.push("this line is not committed yet");
     return result;
   }
-  result.commitBody = await commitBody(root, resolution.commit.sha);
+  const { sha } = resolution.commit;
+  result.commitBody = await once(memo, `body ${sha}`, () => commitBody(root, sha));
   if (!ctx.forge || !ctx.repo) return result;
 
   try {
     const forge = ctx.forgeDown ? downForge(ctx.forge.name, ctx.forgeDown) : ctx.forge;
-    await attachPull(result, forge, ctx.repo, ctx.cache, options);
+    await attachPull(result, forge, ctx.repo, ctx.cache, memo, options);
   } catch (err) {
     // The blame result stands on its own; losing the PR must not lose it too.
     if (!(err instanceof ForgeError)) throw err;
@@ -133,15 +166,13 @@ async function attachPull(
   forge: Forge,
   repo: RepoRef,
   cache: Cache,
+  memo: Map<string, Promise<unknown>>,
   options: ExplainOptions,
 ): Promise<void> {
   const { resolution, warnings } = result;
-  const pulls = await pullsForCommit(
-    forge,
-    repo,
-    cache,
-    resolution.commit.sha,
-    resolution.commit.summary,
+  const { sha, summary } = resolution.commit;
+  const pulls = await once(memo, `pulls ${sha}`, () =>
+    pullsForCommit(forge, repo, cache, sha, summary),
   );
   const best = pulls[0];
   if (!best) {
@@ -151,7 +182,9 @@ async function attachPull(
     return;
   }
 
-  const detail = await pullDetail(forge, repo, cache, best.number);
+  const detail = await once(memo, `pull ${best.number}`, () =>
+    pullDetail(forge, repo, cache, best.number),
+  );
   result.pull = detail;
   result.matchedBy = best.matchedBy;
   if (best.matchedBy === "message") {

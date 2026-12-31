@@ -1,10 +1,13 @@
 import type { AnchoredThread } from "../core/anchor.js";
+import type { DiffExplanation } from "../core/diff.js";
 import type { LineExplanation } from "../core/explain.js";
 import type { ReviewComment } from "../forge/types.js";
 
 export interface RenderOptions {
   color?: boolean;
   unicode?: boolean;
+  /** Replaces the `file:line` heading of the brief view. */
+  heading?: string;
   /** Terminal width for wrapping quoted comment bodies. */
   width?: number;
 }
@@ -86,6 +89,7 @@ function tidyBody(body: string): string {
     .replace(/\r/g, "")
     .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/^>\s?/gm, "")
+    .replace(/```suggestion[\s\S]*?```/g, "[suggested a code change]")
     .replace(/```[\s\S]*?```/g, "[code]")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
@@ -194,7 +198,7 @@ export function renderBrief(exp: LineExplanation, options: RenderOptions = {}): 
   const c = new Painter(options.color ?? supportsColor());
   const width = Math.min(Math.max(options.width ?? process.stdout.columns ?? 80, 60), 100);
   const { commit } = exp.resolution;
-  const out = [c.bold(`${exp.file}:${exp.line}`)];
+  const out = [options.heading ?? c.bold(`${exp.file}:${exp.line}`)];
 
   if (commit.status === "uncommitted") {
     out.push(`  ${c.red("not committed yet")}`);
@@ -217,6 +221,26 @@ export function renderBrief(exp: LineExplanation, options: RenderOptions = {}): 
     for (const warning of exp.warnings) out.push(`  ${c.yellow("!")} ${c.dim(warning)}`);
   }
   return `${out.join("\n")}\n`;
+}
+
+/** One brief section per file and commit, for `blamewhy diff`. */
+export function renderDiff(diff: DiffExplanation, options: RenderOptions = {}): string {
+  const color = options.color ?? supportsColor();
+  const c = new Painter(color);
+  const width = Math.min(Math.max(options.width ?? process.stdout.columns ?? 80, 60), 100);
+  const base = diff.base.slice(0, 7);
+  if (diff.groups.length === 0) return `No existing lines edited or deleted since ${base}.\n`;
+
+  const intro = `Why the lines you're changing were there (line numbers as of ${base})`;
+  const sections = diff.groups.map((group) => {
+    const ranges = group.ranges.map(([a, b]) => (a === b ? `${a}` : `${a}-${b}`));
+    const shown = ranges.length > 6 ? [...ranges.slice(0, 6), "..."] : ranges;
+    const sample =
+      group.sample.length > width - 6 ? `${group.sample.slice(0, width - 9)}...` : group.sample;
+    const heading = `${c.bold(`${group.file}:${shown.join(",")}`)}\n  ${c.red(`- ${sample}`)}`;
+    return renderBrief(group.explanation, { ...options, color, width, heading });
+  });
+  return [`${c.dim(intro)}\n`, ...sections].join("\n");
 }
 
 function renderThread(

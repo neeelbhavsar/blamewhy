@@ -76,6 +76,27 @@ blamewhy src/payments.ts:142 --open      # also open the PR in your browser
 blamewhy src/payments.ts:142 --json      # for scripts
 ```
 
+### Check before you change
+
+Editing or deleting code you didn't write? See why it was there first:
+
+```bash
+blamewhy diff            # your uncommitted changes
+blamewhy diff main       # everything since your branch left main
+```
+
+```text
+index.js:63
+  - signal,
+  4875dee  Support `AbortController` (#58)  Gyubong · 17 May 2022
+  PR #58  Support `AbortController`  https://github.com/sindresorhus/p-map/pull/58
+  #51  Support `AbortController`
+  sindresorhus:
+     The default value is moot.
+```
+
+It covers lines you edited or deleted. New lines and whitespace changes are left out.
+
 <details>
 <summary><b>All options</b></summary>
 
@@ -162,7 +183,6 @@ New here? Start with [`src/core/explain.ts`](src/core/explain.ts). It connects a
 
 ## Roadmap
 
-- [ ] Faster line ranges
 - [ ] `--history`: every meaningful change to a line
 - [ ] VS Code extension: hover over a line to see why
 - [ ] GitLab support
