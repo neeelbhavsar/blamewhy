@@ -1,0 +1,48 @@
+{
+  "name": "blamewhy",
+  "version": "0.1.0",
+  "description": "git blame tells you who. blamewhy tells you why.",
+  "type": "module",
+  "bin": {
+    "blamewhy": "dist/cli.js"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsx src/cli.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "git",
+    "blame",
+    "github",
+    "pull-request",
+    "code-review",
+    "cli"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/neeelbhavsar/blamewhy.git"
+  },
+  "homepage": "https://github.com/neeelbhavsar/blamewhy#readme",
+  "bugs": "https://github.com/neeelbhavsar/blamewhy/issues",
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  },
+  "optionalDependencies": {
+    "better-sqlite3": "^11.7.0"
+  }
+}

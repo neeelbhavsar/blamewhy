@@ -1,0 +1,11 @@
+export { blame, parsePorcelain, type BlameLine } from "./blame.js";
+export { resolveLine, mapLineThroughHunks, parseHunks, type Resolution, type ChainStep } from "./resolve.js";
+export { classifyNoise, normalizeCode, type NoiseVerdict } from "./noise.js";
+export { anchorComments, groupThreads, type AnchoredThread } from "./anchor.js";
+export { explainLine, type LineExplanation } from "./explain.js";
+export { renderExplanation } from "./render.js";
+export { GitHubForge, ForgeError } from "./forge/github.js";
+export type { Forge, PullDetail, ReviewComment, RepoRef } from "./forge/types.js";
+export { openCache, type Cache } from "./cache.js";
+export { resolveCredential } from "./auth.js";
+export { parseRemote, repoContext, toRepoRelative } from "./git.js";
