@@ -1,0 +1,78 @@
+# How blamewhy works
+
+For the short version, see the [README](../README.md#how-it-works).
+
+| Step | Code |
+|---|---|
+| Read the options | [`src/cli/args.ts`](../src/cli/args.ts) |
+| Connect all the steps for one line | [`src/core/explain.ts`](../src/core/explain.ts) |
+| Blame the line and walk back | [`src/core/resolve.ts`](../src/core/resolve.ts) |
+| Decide if a commit is noise | [`src/core/noise.ts`](../src/core/noise.ts) |
+| Get the PR from GitHub | [`src/forge/github.ts`](../src/forge/github.ts) |
+| Match comments to the line | [`src/core/anchor.ts`](../src/core/anchor.ts) |
+| Print the result | [`src/cli/render.ts`](../src/cli/render.ts) |
+
+## 1. Skipping noise commits
+
+A formatting commit hides the commit you want. `blamewhy` handles this in layers,
+cheapest first:
+
+| Layer | How |
+|---|---|
+| Whitespace changes | `git blame -w` |
+| Moved or copied code | `git blame -C -C -C` |
+| Commits the project lists as noise | `blame.ignoreRevsFile` or `.git-blame-ignore-revs` |
+| Everything else | Automatic detection, below |
+
+A commit is noise **for this file** when its changes to the file are only:
+
+- whitespace,
+- re-wrapped lines, quote style or separators, or
+- the same lines in a different order, such as sorted imports.
+
+Merge commits and the first commit in a repository are never treated as noise.
+
+After skipping a commit, `blamewhy` blames the version before it. It finds the line there
+by **content**, not line number, because a formatter can turn one line into five. It repeats
+this up to `--depth` times.
+
+## 2. Finding the pull request
+
+GitHub is asked which PRs contain the commit, and merged PRs are preferred.
+
+"Rebase and merge" changes commit IDs, so this can find nothing. `blamewhy` then searches
+for a PR whose title is exactly the commit subject, and labels the result as a guess.
+
+One GraphQL request then fetches the PR, its reviews, comments and linked issues. PRs with
+more than 100 review threads need more requests.
+
+## 3. Matching review comments
+
+GitHub stores the line a comment was on when it was written (`originalLine`). `blamewhy`
+compares that with the line's position in the commit that wrote it:
+
+1. **Direct:** the comment covers the line.
+2. **Nearby:** it's within `--proximity` lines. The distance is shown.
+3. **None:** the PR description and review summaries are shown instead, and labelled.
+
+## Caching
+
+PR data is stored in `.git/blamewhy/`, which git never tracks. It uses SQLite when
+`better-sqlite3` is installed, and a JSON file otherwise.
+
+| Data | Kept for |
+|---|---|
+| Merged or closed PRs | Indefinitely (`--no-cache` skips the cache) |
+| Open PRs | 5 minutes |
+| "No PR found" results | 5 minutes |
+
+## When GitHub fails
+
+The commit doesn't depend on GitHub, so it's always shown, with a warning about what went
+wrong. If GitHub is unreachable, the rest of a line range doesn't retry it.
+
+## Adding another host
+
+GitHub sits behind the `Forge` interface in
+[`src/forge/types.ts`](../src/forge/types.ts). Supporting GitLab means implementing its two
+methods and choosing that implementation in [`src/cli/index.ts`](../src/cli/index.ts).

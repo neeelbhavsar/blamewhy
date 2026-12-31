@@ -1,0 +1,45 @@
+# Contributing to blamewhy
+
+Thanks for helping! You need Node.js 18 or later, and git.
+
+## Set up
+
+```bash
+git clone https://github.com/neeelbhavsar/blamewhy.git
+cd blamewhy
+npm install
+npm test
+```
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev -- <file>:<line>` | Run from source, without building |
+| `npm test` | Run all tests |
+| `npm run test:watch` | Re-run tests as you edit |
+| `npm run typecheck` | Check types in the source and tests |
+| `npm run build` | Build into `dist/` |
+
+The tests create small temporary git repositories and use fake GitHub responses, so you
+don't need a token or a network connection.
+
+## Where things go
+
+| Folder | Put here |
+|---|---|
+| `src/cli/` | Options, printing, anything about the terminal |
+| `src/core/` | Logic that doesn't print anything |
+| `src/git/` | Running git and reading its output |
+| `src/forge/` | GitHub and other hosts |
+| `tests/` | Tests, in the folder matching the source |
+
+[How blamewhy works](docs/how-it-works.md) explains the design.
+
+## Pull requests
+
+1. Create a branch from `main`.
+2. Add a test for your change.
+3. Run `npm run typecheck` and `npm test`.
+4. Open a pull request that says what changed and **why**. This project depends on good PR
+   descriptions!

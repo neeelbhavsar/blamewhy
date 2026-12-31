@@ -3,8 +3,9 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { isEntryPoint, parseArgs } from "./cli.js";
-import { openCommand } from "./open.js";
+import { parseArgs } from "../../src/cli/args.js";
+import { isEntryPoint } from "../../src/cli/index.js";
+import { openCommand } from "../../src/cli/open.js";
 
 describe("parseArgs", () => {
   it("reads numeric options", () => {

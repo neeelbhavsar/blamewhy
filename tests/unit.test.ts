@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { parsePorcelain } from "./blame.js";
-import { mapLineThroughHunks, parseHunks } from "./resolve.js";
-import { normalizeCode } from "./noise.js";
-import { anchorComments, groupThreads } from "./anchor.js";
-import { parseRemote } from "./git.js";
-import type { ReviewComment } from "./forge/types.js";
+import { parsePorcelain } from "../src/git/blame.js";
+import { mapLineThroughHunks, parseHunks } from "../src/core/resolve.js";
+import { normalizeCode } from "../src/core/noise.js";
+import { anchorComments, groupThreads } from "../src/core/anchor.js";
+import { parseRemote } from "../src/git/git.js";
+import type { ReviewComment } from "../src/forge/types.js";
 
 describe("parsePorcelain", () => {
   it("parses metadata and reuses it for repeated commits", () => {

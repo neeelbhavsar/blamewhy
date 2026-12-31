@@ -1,147 +1,176 @@
+<div align="center">
+
 # blamewhy
 
-> `git blame` tells you **who**. `blamewhy` tells you **why**.
+**`git blame` tells you who. `blamewhy` tells you why.**
 
-```console
-$ git blame src/payments.ts -L 142,142
-a1b2c3d4 (Bob Chen 2023-11-02) chore: apply prettier across repo
+Point it at a line of code. Get the commit that really wrote it, the pull request,<br>
+the linked issue, and what reviewers said about that line.
 
-$ blamewhy src/payments.ts:142
+[![Tests: Linux, macOS and Windows](docs/assets/badge-tests.svg)](https://github.com/neeelbhavsar/blamewhy/actions)
+[![License: MIT](docs/assets/badge-license.svg)](LICENSE)
+[![Node.js 18 or later](docs/assets/badge-node.svg)](https://nodejs.org)
 
-src/payments.ts:142
+[Quick start](#quick-start) · [Usage](#usage) · [How it works](#how-it-works) · [Project structure](#project-structure) · [Contributing](CONTRIBUTING.md)
 
-  last touched   a1b2c3d  chore: apply prettier across repo  (skipped: reflow/quote-only)
-               ↓
-  authored by    d4e5f6a  fix: retry Stripe webhook on 5xx
-               Priya Shah · 14 Aug 2023
+<img src="docs/assets/demo.svg" alt="Example output: blamewhy skips a prettier commit, then shows the real commit, pull request, linked issue and review comments" width="800">
 
-  PR #412 · priya · merged 14 Aug 2023 · closes #398
-  fix: retry Stripe webhook on 5xx
-  https://github.com/acme/web/pull/412
-  → #398 Dropped webhook events (closed)
+<sub>Example output with made-up data.</sub>
 
-  💬 priya on this line:
-     Stripe retries webhooks up to 3 times, so this handler has to be
-     idempotent. Without the retry here we drop events during their
-     incidents — see #398.
-  💬 marcus replied:
-     Cap it at 3 or we'll hammer them during an outage.
+</div>
+
+## Why use it?
+
+You find a strange line of code and want to know why it's there. `git blame` says
+`chore: apply prettier across repo`. That doesn't help.
+
+The real reason is usually in a pull request, a review comment or an issue.
+`blamewhy` finds it for you:
+
+| | `git blame` | `blamewhy` |
+|---|:---:|:---:|
+| Who last changed the line | ✅ | ✅ |
+| Skips formatting commits automatically | ❌ | ✅ |
+| Full commit message | ❌ | ✅ |
+| Pull request and linked issues | ❌ | ✅ |
+| Review comments on that line | ❌ | ✅ |
+
+It only shows what people actually wrote. It uses no AI and never guesses at intent.
+
+## Quick start
+
+You need [Node.js](https://nodejs.org) 18 or later, and git.
+
+**1. Install from source**
+
+```bash
+git clone https://github.com/neeelbhavsar/blamewhy.git
+cd blamewhy
+npm install
+npm run build
+npm link
 ```
 
-The reasoning behind a line of code is almost never in the commit. It's in the PR
-description, the review thread on that hunk, and the linked issue. `blamewhy` walks
-the line back to the commit that actually wrote it, finds its pull request, and
-shows you the comments that discussed *that line*.
+**2. Log in to GitHub** (optional, needed for pull requests and comments)
 
-## Install
-
-```console
-$ npx blamewhy src/payments.ts:142
+```bash
+gh auth login
 ```
 
-No install step, and no config: if the [GitHub CLI](https://cli.github.com) is
-logged in, `blamewhy` borrows its token, so private repos work immediately.
+This uses the [GitHub CLI](https://cli.github.com). You can set `GITHUB_TOKEN` instead.
+
+**3. Ask why.** Run it inside any git repository:
+
+```bash
+blamewhy src/payments.ts:142
+```
 
 ## Usage
 
-```console
-$ blamewhy <file>:<line>
-$ blamewhy <file>:<start>-<end>
+```bash
+blamewhy src/payments.ts:142             # one line
+blamewhy src/payments.ts:140-160         # a range of lines
+blamewhy src/payments.ts:142 --brief     # short view
+blamewhy src/payments.ts:142 --open      # also open the PR in your browser
+blamewhy src/payments.ts:142 --json      # for scripts
 ```
 
-| Option | |
+<details>
+<summary><b>All options</b></summary>
+
+| Option | What it does |
 |---|---|
-| `--brief` | short view: commit, PR, issues and the first comment |
-| `--open` | also open the pull request in your browser |
-| `--json` | machine-readable output |
-| `--no-cache` | bypass the on-disk cache in `.git/blamewhy/` |
-| `--no-walk` | report the raw blame commit, without skipping noise commits |
-| `--depth <n>` | how many formatting commits to walk past (default 5) |
-| `--proximity <n>` | how far a review comment may land and still show (default 5) |
-| `--rev <rev>` | blame at this revision instead of the working tree |
-| `--no-color` | disable ANSI colour |
-| `--verbose` | log every forge request |
+| `--brief` | Short view: commit, PR, issues and the first comment |
+| `--open` | Also open the pull request in your browser |
+| `--json` | Machine-readable output |
+| `--rev <rev>` | Look at this revision instead of the working tree |
+| `--depth <n>` | How many formatting commits to skip (default 5) |
+| `--proximity <n>` | How many lines away a review comment can be (default 5) |
+| `--no-walk` | Don't skip formatting commits |
+| `--no-cache` | Don't use the cache in `.git/blamewhy/` |
+| `--no-color` | Turn off colours |
+| `--verbose` | Log every GitHub request |
+| `-h`, `--help` | Show help |
+| `-v`, `--version` | Show the version |
 
-### Auth
+</details>
 
-In order: `gh auth token` → `$GITHUB_TOKEN` → `$GH_TOKEN` →
-`~/.config/blamewhy/config.json`. A token needs `repo` scope for private
-repositories; public repositories work with any token.
+<details>
+<summary><b>Where it looks for a GitHub token</b></summary>
 
-Without a token `blamewhy` still resolves the line to its real commit — it just
-can't show you the PR. The same goes when GitHub is unreachable, rate-limited or rejects
-the token: you get the commit and its full message, plus a warning.
+In this order:
 
-## The hard part: noise commits
+1. `gh auth token` (GitHub CLI)
+2. `$GITHUB_TOKEN`
+3. `$GH_TOKEN`
+4. `~/.config/blamewhy/config.json` (`%APPDATA%\blamewhy\config.json` on Windows)
 
-Naive blame on a mature repo returns `chore: run prettier` a shocking fraction of
-the time. That's why "commit → PR" tools never felt useful. `blamewhy` defends in
-layers, cheapest first:
+Private repositories need a token that can read them.
 
-| Layer | Mechanism |
-|---|---|
-| Whitespace | `git blame -w` |
-| Moved / copied code | `git blame -C -C -C` |
-| Declared ignores | honors `blame.ignoreRevsFile` / `.git-blame-ignore-revs` |
-| Auto-detected noise | see below |
+With no token, or when GitHub can't be reached, you still get the commit and its full
+message, plus a warning.
 
-A commit is noise **for this file** when its diff for that file carries no
-semantic change: whitespace only, a reflow or quote-style rewrite, or a pure
-reordering (import sorting). `blamewhy` then re-blames at the parent — matching the
-line by *content*, not position, because a formatter can turn one line into five —
-and repeats, up to `--depth`.
+</details>
 
-It never picks silently. The chain is always printed, with the reason each commit
-was skipped, so you can disagree with it.
+## How it works
 
-There's a test for exactly this: a fixture repo where a real fix is buried under a
-repo-wide prettier sweep, asserting `blamewhy` walks past it and lands on the fix —
-[`src/resolve.test.ts`](src/resolve.test.ts).
-
-```console
-$ npm test
+```mermaid
+flowchart TD
+    A["blamewhy src/payments.ts:142"] --> B["git blame the line"]
+    B --> C{"Formatting-only<br/>commit?"}
+    C -- "Yes: go to the version before it" --> B
+    C -- "No" --> D["The commit that wrote the line"]
+    D --> E["Find its pull request on GitHub"]
+    E --> F["Match review comments to the line"]
+    F --> G["Show commit, PR, issues and comments"]
 ```
 
-## Anchoring review comments
+1. **Find the real commit.** If a commit only changed whitespace, wrapping, quotes or line
+   order, `blamewhy` skips it and looks further back. Skipped commits are always listed,
+   with the reason.
+2. **Find the pull request.** It asks GitHub which PR contains that commit.
+3. **Find the discussion.** It shows review comments left on the line or close to it. If
+   there are none, it shows the PR description instead.
 
-Review comments carry `originalLine` / `originalStartLine` — their position as of
-the commit that was reviewed, which is what a historical blame line maps onto.
-Matching runs in three steps:
+Merged PRs are cached inside `.git/`, so asking again is fast. For the details, read
+[How blamewhy works](docs/how-it-works.md).
 
-1. **direct** — the comment's line range covers your line.
-2. **nearby** — within `--proximity` lines (rebases nudge comments around).
-   Rendered dimmed and labelled with the distance.
-3. **fallback** — no anchored comments, so the PR description and review summaries
-   are shown instead, clearly labelled as such.
+## Project structure
 
-Replies are threaded via `replyTo`, so a conversation renders as a conversation.
+```text
+blamewhy/
+├── src/
+│   ├── cli/          Command line: options, output, opening the browser
+│   ├── core/         Main logic: skip noise, find the commit, match comments, cache
+│   ├── git/          Runs git and reads blame output
+│   ├── forge/        Talks to GitHub: login, API requests
+│   └── index.ts      Public exports, for using blamewhy as a library
+├── tests/            Tests
+├── docs/             How it works, in depth
+└── .github/          CI: tests on Linux, macOS and Windows
+```
 
-When a PR was squash-merged with a one-word body and no review comments, `blamewhy`
-says so. It does not speculate about intent — the value here is primary sources.
+New here? Start with [`src/core/explain.ts`](src/core/explain.ts). It connects all the steps.
 
-## Honest limits
+## Limits
 
-- **Rebase-merge repos** rewrite SHAs, so `commit → PR` can miss. `blamewhy` falls
-  back to searching PRs by commit subject and labels the result
-  `matched by commit message, not SHA`.
-- **Large squash merges** collapse many logical changes into one commit;
-  line-level anchoring degrades, and `blamewhy` warns when it sees one.
-- **GitHub only** in v0.1. The `Forge` interface
-  ([`src/forge/types.ts`](src/forge/types.ts)) exists so GitLab is an
-  implementation, not a refactor.
-
-## Caching
-
-PR data is cached in `.git/blamewhy/` — SQLite when `better-sqlite3` is available,
-otherwise a JSON file, so `npx blamewhy` works either way. Merged PRs are immutable
-and cached indefinitely; open PRs get a 5-minute TTL. Nothing needs adding to
-`.gitignore`: the cache lives inside `.git/`, which git never tracks.
+- **GitHub only** for now.
+- **"Rebase and merge" PRs** may not be found by commit. `blamewhy` then searches by commit
+  title and tells you the match is a guess.
+- **Very large squashed PRs** make line matching less exact. You get a warning.
 
 ## Roadmap
 
-- **v0.2** — `--file` mode annotating every line in one pass, plus a VS Code hover.
-- **v0.3** — GitLab, then an opt-in `--summarize`.
+- [ ] Publish to npm, so `npx blamewhy` works
+- [ ] Faster line ranges
+- [ ] `--history`: every meaningful change to a line
+- [ ] VS Code extension: hover over a line to see why
+- [ ] GitLab support
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-MIT
+[MIT](LICENSE)

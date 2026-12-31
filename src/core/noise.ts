@@ -1,4 +1,4 @@
-import { gitOrNull } from "./git.js";
+import { gitOrNull } from "../git/git.js";
 
 export type NoiseKind = "whitespace" | "reflow" | "reorder";
 
