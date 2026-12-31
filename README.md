@@ -41,14 +41,10 @@ It only shows what people actually wrote. It uses no AI and never guesses at int
 
 You need [Node.js](https://nodejs.org) 18 or later, and git.
 
-**1. Install from source**
+**1. Install**
 
 ```bash
-git clone https://github.com/neeelbhavsar/blamewhy.git
-cd blamewhy
-npm install
-npm run build
-npm link
+npm install -g @blamewhy/cli
 ```
 
 **2. Log in to GitHub** (optional, needed for pull requests and comments)
@@ -64,6 +60,11 @@ This uses the [GitHub CLI](https://cli.github.com). You can set `GITHUB_TOKEN` i
 ```bash
 blamewhy src/payments.ts:142
 ```
+
+To try it without installing, use `npx @blamewhy/cli src/payments.ts:142`.
+
+> [!NOTE]
+> The package is `@blamewhy/cli`. `blame-why` on npm is a different project.
 
 ## Usage
 
@@ -161,7 +162,6 @@ New here? Start with [`src/core/explain.ts`](src/core/explain.ts). It connects a
 
 ## Roadmap
 
-- [ ] Publish to npm, so `npx blamewhy` works
 - [ ] Faster line ranges
 - [ ] `--history`: every meaningful change to a line
 - [ ] VS Code extension: hover over a line to see why

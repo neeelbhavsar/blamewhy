@@ -36,6 +36,8 @@ don't need a token or a network connection.
 
 [How blamewhy works](docs/how-it-works.md) explains the design.
 
+To use your local copy as the `blamewhy` command, run `npm run build` and `npm link`.
+
 ## Pull requests
 
 1. Create a branch from `main`.
