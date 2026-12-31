@@ -18,6 +18,7 @@ export interface PullRef {
 export interface Issue {
   number: number;
   title: string;
+  body: string;
   state: string;
   url: string;
 }
