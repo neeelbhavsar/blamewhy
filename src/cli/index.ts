@@ -4,13 +4,14 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveCredential } from "../forge/auth.js";
 import { openCache } from "../core/cache.js";
-import { explainLine, type ExplainContext, type LineExplanation } from "../core/explain.js";
+import { diffBase, explainDiff, type DiffExplanation } from "../core/diff.js";
+import { explainLines, type ExplainContext, type LineExplanation } from "../core/explain.js";
 import { GitHubForge } from "../forge/github.js";
 import type { Forge, RepoRef } from "../forge/types.js";
 import { getRemote, GitError, repoContext, toRepoRelative } from "../git/git.js";
-import { parseArgs, parseTarget, USAGE, UsageError, VERSION } from "./args.js";
+import { parseArgs, parseTarget, USAGE, UsageError, VERSION, type Args } from "./args.js";
 import { openUrl } from "./open.js";
-import { renderBrief, renderExplanation, supportsColor } from "./render.js";
+import { renderBrief, renderDiff, renderExplanation, supportsColor } from "./render.js";
 
 function jsonSafe(exp: LineExplanation): unknown {
   return {
@@ -58,6 +59,7 @@ async function main(argv: string[]): Promise<number> {
     process.stdout.write(`${VERSION}\n`);
     return 0;
   }
+  if (args.diff) return runDiff(args);
   if (!args.target) {
     process.stderr.write(USAGE);
     return 2;
@@ -72,6 +74,52 @@ async function main(argv: string[]): Promise<number> {
   const { root, gitDir } = await repoContext(fs.existsSync(cwd) ? cwd : process.cwd());
   const relative = toRepoRelative(root, target.file);
 
+  const { ctx, warnings } = await connect(root, gitDir, args);
+  let results: LineExplanation[];
+  try {
+    const lines = Array.from(
+      { length: target.end - target.start + 1 },
+      (_, i) => target.start + i,
+    );
+    results = await explainLines(root, relative, lines, ctx, {
+      maxDepth: args.depth,
+      noWalk: !args.walk,
+      proximity: args.proximity,
+      ...(args.rev ? { rev: args.rev } : {}),
+    });
+    for (const exp of results) exp.warnings.unshift(...warnings);
+  } finally {
+    ctx.cache.close();
+  }
+
+  if (args.json) {
+    const payload = results.length === 1 ? jsonSafe(results[0]!) : results.map(jsonSafe);
+    process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
+    return args.open ? openPull(results) : 0;
+  }
+
+  const color = args.color ?? supportsColor();
+  const seen = new Set<string>();
+  const chunks: string[] = [];
+  for (const exp of results) {
+    // Collapse a range down to one section per distinct authoring commit.
+    const key = `${exp.resolution.commit.sha}:${exp.pull?.number ?? ""}:${exp.threads
+      .map((t) => t.comments[0]?.id)
+      .join(",")}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    chunks.push(args.brief ? renderBrief(exp, { color }) : renderExplanation(exp, { color }));
+  }
+  process.stdout.write(chunks.join("\n"));
+  return args.open ? openPull(results) : 0;
+}
+
+/** Set up GitHub access and the cache, noting what the user will miss without them. */
+async function connect(
+  root: string,
+  gitDir: string,
+  args: Args,
+): Promise<{ ctx: ExplainContext; warnings: string[] }> {
   const remote = await getRemote(root);
   const warnings: string[] = [];
   let forge: Forge | null = null;
@@ -100,49 +148,57 @@ async function main(argv: string[]): Promise<number> {
   const cache = openCache(gitDir, args.cache);
   if (args.verbose) process.stderr.write(`cache: ${cache.backend}\n`);
 
-  const ctx: ExplainContext = { forge, repo, cache };
-  const results: LineExplanation[] = [];
+  return { ctx: { forge, repo, cache }, warnings };
+}
+
+/** `blamewhy diff`: why the lines being edited or deleted were there. */
+async function runDiff(args: Args): Promise<number> {
+  const { root, gitDir } = await repoContext(process.cwd());
+  const base = await diffBase(root, args.base);
+  if (!base) {
+    throw new UsageError(
+      args.base
+        ? `"${args.base}" is not a branch or commit that shares history with HEAD`
+        : "nothing to compare with: this repository has no commits yet",
+    );
+  }
+
+  const { ctx, warnings } = await connect(root, gitDir, args);
+  let diff: DiffExplanation;
   try {
-    for (let line = target.start; line <= target.end; line++) {
-      const exp = await explainLine(
-        root,
-        relative,
-        line,
-        ctx,
-        {
-          maxDepth: args.depth,
-          noWalk: !args.walk,
-          proximity: args.proximity,
-          ...(args.rev ? { rev: args.rev } : {}),
-        },
-      );
-      exp.warnings.unshift(...warnings);
-      results.push(exp);
-    }
+    diff = await explainDiff(root, base, ctx, {
+      maxDepth: args.depth,
+      noWalk: !args.walk,
+      proximity: args.proximity,
+    });
   } finally {
-    cache.close();
+    ctx.cache.close();
+  }
+  if (diff.omittedLines > 0) {
+    warnings.push(`large change: ${diff.omittedLines} more lines were not looked up`);
   }
 
   if (args.json) {
-    const payload = results.length === 1 ? jsonSafe(results[0]!) : results.map(jsonSafe);
-    process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
-    return args.open ? openPull(results) : 0;
+    const changes = diff.groups.map((group) => ({
+      ranges: group.ranges,
+      sample: group.sample,
+      ...(jsonSafe(group.explanation) as object),
+    }));
+    process.stdout.write(`${JSON.stringify({ base, changes, warnings }, null, 2)}\n`);
+    return 0;
   }
 
-  const color = args.color ?? supportsColor();
-  const seen = new Set<string>();
-  const chunks: string[] = [];
-  for (const exp of results) {
-    // Collapse a range down to one section per distinct authoring commit.
-    const key = `${exp.resolution.commit.sha}:${exp.pull?.number ?? ""}:${exp.threads
-      .map((t) => t.comments[0]?.id)
-      .join(",")}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    chunks.push(args.brief ? renderBrief(exp, { color }) : renderExplanation(exp, { color }));
+  if (ctx.forgeDown) {
+    // Say it once at the end rather than under every section.
+    const { message } = ctx.forgeDown;
+    warnings.push(`PR lookup failed, showing commits only: ${message}`);
+    for (const { explanation } of diff.groups) {
+      explanation.warnings = explanation.warnings.filter((w) => !w.endsWith(message));
+    }
   }
-  process.stdout.write(chunks.join("\n"));
-  return args.open ? openPull(results) : 0;
+  process.stdout.write(renderDiff(diff, { color: args.color ?? supportsColor() }));
+  if (diff.groups.length > 0) for (const w of warnings) process.stdout.write(`\n  ! ${w}\n`);
+  return 0;
 }
 
 /** Open the PR. A range can span several; one tab is enough of a surprise. */

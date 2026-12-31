@@ -8,6 +8,9 @@ const MAX_RANGE = 200;
 
 export interface Args {
   target: string | null;
+  /** Set by `blamewhy diff`; `base` is the branch or commit to compare with. */
+  diff: boolean;
+  base: string | undefined;
   json: boolean;
   brief: boolean;
   open: boolean;
@@ -27,6 +30,8 @@ export const USAGE = `blamewhy ${VERSION} — git blame tells you who. blamewhy 
 Usage
   blamewhy <file>:<line>
   blamewhy <file>:<start>-<end>
+  blamewhy diff             why the lines you are changing were there
+  blamewhy diff <branch>    the same, for everything since you left <branch>
 
 Options
   --brief             short view: commit, PR, issues and the first comment
@@ -60,6 +65,8 @@ function parseCount(option: string, value: string | undefined): number {
 export function parseArgs(argv: string[]): Args {
   const args: Args = {
     target: null,
+    diff: false,
+    base: undefined,
     json: false,
     brief: false,
     open: false,
@@ -120,11 +127,21 @@ export function parseArgs(argv: string[]): Args {
         break;
       default:
         if (arg.startsWith("-")) throw new UsageError(`Unknown option: ${arg}`);
-        if (args.target) throw new UsageError("Expected a single <file>:<line> target");
-        args.target = arg;
+        if (args.diff) {
+          if (args.base) throw new UsageError("diff takes one branch or commit at most");
+          args.base = arg;
+        } else if (args.target) {
+          throw new UsageError("Expected a single <file>:<line> target");
+        } else if (arg === "diff") {
+          args.diff = true;
+        } else {
+          args.target = arg;
+        }
     }
   }
   if (args.json && args.brief) throw new UsageError("--json and --brief cannot be combined");
+  if (args.diff && args.rev) throw new UsageError("diff does not take --rev; use: diff <commit>");
+  if (args.diff && args.open) throw new UsageError("--open works on a line, not with diff");
   return args;
 }
 

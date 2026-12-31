@@ -20,6 +20,15 @@ describe("parseArgs", () => {
     expect(() => parseArgs(argv)).toThrow(/--depth needs a whole number/);
   });
 
+  it("reads the diff command and its optional base", () => {
+    expect(parseArgs(["diff"])).toMatchObject({ diff: true, base: undefined, target: null });
+    expect(parseArgs(["diff", "main", "--json"])).toMatchObject({ diff: true, base: "main" });
+    expect(parseArgs(["diff.ts:3"])).toMatchObject({ diff: false, target: "diff.ts:3" });
+    expect(() => parseArgs(["diff", "a", "b"])).toThrow(/one branch or commit/);
+    expect(() => parseArgs(["diff", "--rev", "HEAD"])).toThrow(/does not take --rev/);
+    expect(() => parseArgs(["diff", "--open"])).toThrow(/--open works on a line/);
+  });
+
   it("rejects a missing --rev and contradictory output modes", () => {
     expect(() => parseArgs(["a.ts:1", "--rev"])).toThrow(/--rev needs/);
     expect(() => parseArgs(["a.ts:1", "--rev", "--json"])).toThrow(/--rev needs/);

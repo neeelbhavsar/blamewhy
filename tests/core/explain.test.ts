@@ -214,7 +214,11 @@ describe("explainLine", () => {
     const forge = stubForge({
       reviewComments: [
         reviewComment({ id: "near", originalLine: 3, body: "nearby remark" }),
-        reviewComment({ id: "c1", originalLine: 2 }),
+        reviewComment({
+          id: "c1",
+          originalLine: 2,
+          body: "```suggestion\nx\n```\nCap it, or we'll hammer them during an outage.",
+        }),
       ],
     });
     const exp = await explainLine(root, FILE, 2, { forge, repo, cache });
@@ -222,6 +226,7 @@ describe("explainLine", () => {
     expect(output).toContain("PR #412  fix: retry Stripe webhook on 5xx");
     expect(output).toContain("#398  Dropped webhook events");
     expect(output).toContain("hammer them during an outage");
+    expect(output).toContain("[suggested a code change]");
     expect(output).not.toContain("nearby remark");
     expect(output).not.toContain("Orders stay unpaid");
   }, 30_000);
