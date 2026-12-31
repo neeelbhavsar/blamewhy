@@ -2,12 +2,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { openCache } from "./cache.js";
-import { explainLine } from "./explain.js";
-import { ForgeError } from "./forge/github.js";
-import type { Forge, PullDetail, PullRef, RepoRef, ReviewComment } from "./forge/types.js";
-import { git, repoContext } from "./git.js";
-import { renderBrief, renderExplanation } from "./render.js";
+import { openCache } from "../../src/core/cache.js";
+import { explainLine } from "../../src/core/explain.js";
+import { ForgeError } from "../../src/forge/github.js";
+import type { Forge, PullDetail, PullRef, RepoRef, ReviewComment } from "../../src/forge/types.js";
+import { git, repoContext } from "../../src/git/git.js";
+import { renderBrief, renderExplanation } from "../../src/cli/render.js";
 
 let root: string;
 let gitDir: string;

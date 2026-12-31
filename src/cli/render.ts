@@ -1,6 +1,6 @@
-import type { AnchoredThread } from "./anchor.js";
-import type { LineExplanation } from "./explain.js";
-import type { ReviewComment } from "./forge/types.js";
+import type { AnchoredThread } from "../core/anchor.js";
+import type { LineExplanation } from "../core/explain.js";
+import type { ReviewComment } from "../forge/types.js";
 
 export interface RenderOptions {
   color?: boolean;

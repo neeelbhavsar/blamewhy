@@ -1,5 +1,5 @@
-import { blame, type BlameLine, type BlameOptions } from "./blame.js";
-import { gitOrNull } from "./git.js";
+import { blame, type BlameLine, type BlameOptions } from "../git/blame.js";
+import { gitOrNull } from "../git/git.js";
 import { classifyNoise, commitSubject, normalizeCode, type NoiseKind } from "./noise.js";
 
 export interface ChainStep {

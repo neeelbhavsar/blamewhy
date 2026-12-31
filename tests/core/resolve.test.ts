@@ -2,9 +2,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { git } from "./git.js";
-import { classifyNoise } from "./noise.js";
-import { resolveLine } from "./resolve.js";
+import { git } from "../../src/git/git.js";
+import { classifyNoise } from "../../src/core/noise.js";
+import { resolveLine } from "../../src/core/resolve.js";
 
 /**
  * A fixture repo with the exact history that makes naive blame useless: a real

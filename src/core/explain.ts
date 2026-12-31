@@ -1,7 +1,7 @@
 import { anchorComments, type AnchoredThread } from "./anchor.js";
 import { FOREVER, SHORT_TTL, type Cache } from "./cache.js";
-import type { Forge, PullDetail, PullRef, RepoRef } from "./forge/types.js";
-import { ForgeError } from "./forge/github.js";
+import type { Forge, PullDetail, PullRef, RepoRef } from "../forge/types.js";
+import { ForgeError } from "../forge/github.js";
 import { commitBody } from "./noise.js";
 import { resolveLine, type Resolution, type ResolveOptions } from "./resolve.js";
 

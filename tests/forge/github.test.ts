@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { GitHubForge } from "./github.js";
-import type { RepoRef } from "./types.js";
+import { GitHubForge } from "../../src/forge/github.js";
+import type { RepoRef } from "../../src/forge/types.js";
 
 const repo: RepoRef = { host: "github.com", owner: "acme", repo: "web" };
 
@@ -41,7 +41,7 @@ function prPayload(over: Record<string, unknown> = {}) {
           reviews: { nodes: [] },
           comments: { nodes: [] },
           reviewThreads: {
-            pageInfo: { hasNextPage: false, endCursor: null },
+            pageInfo: { hasNextPage: false, endCursor: null as string | null },
             nodes: [
               {
                 isOutdated: false,

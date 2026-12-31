@@ -1,4 +1,4 @@
-import type { ReviewComment } from "./forge/types.js";
+import type { ReviewComment } from "../forge/types.js";
 
 export type Relevance = "direct" | "nearby";
 
