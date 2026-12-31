@@ -81,6 +81,11 @@ export async function commitSubject(root: string, sha: string): Promise<string> 
   return (await gitOrNull(root, ["show", "-s", "--format=%s", sha]))?.trim() ?? "";
 }
 
+/** Everything after the subject line. */
+export async function commitBody(root: string, sha: string): Promise<string> {
+  return (await gitOrNull(root, ["show", "-s", "--format=%b", sha]))?.trim() ?? "";
+}
+
 export async function parentCount(root: string, sha: string): Promise<number> {
   const out = await gitOrNull(root, ["rev-list", "--parents", "-n", "1", sha]);
   if (!out) return 0;

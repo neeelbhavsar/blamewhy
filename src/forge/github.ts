@@ -10,7 +10,12 @@ import type {
 } from "./types.js";
 
 export class ForgeError extends Error {
-  constructor(message: string, readonly status?: number) {
+  constructor(
+    message: string,
+    readonly status?: number,
+    /** Every further request would fail too: offline, bad token, rate limit. */
+    readonly unavailable = false,
+  ) {
     super(message);
     this.name = "ForgeError";
   }
@@ -22,6 +27,8 @@ export interface GitHubOptions {
   onRequest?: (label: string) => void;
   fetchImpl?: typeof fetch;
 }
+
+const REQUEST_TIMEOUT_MS = 15_000;
 
 function apiBase(host: string): string {
   return host === "github.com" || host === "www.github.com"
@@ -51,7 +58,7 @@ query PR($owner: String!, $name: String!, $number: Int!, $threadCursor: String) 
       author { login }
       commits { totalCount }
       closingIssuesReferences(first: 20) {
-        nodes { number title state url }
+        nodes { number title body state url }
       }
       reviews(first: 50) {
         nodes {
@@ -126,7 +133,7 @@ interface GqlPullRequest {
   changedFiles: number;
   author: GqlAuthor | null;
   commits: { totalCount: number };
-  closingIssuesReferences: { nodes: Issue[] };
+  closingIssuesReferences: { nodes: Array<Omit<Issue, "body"> & { body: string | null }> };
   reviews: {
     nodes: Array<{
       id: string;
@@ -180,23 +187,45 @@ export class GitHubForge implements Forge {
     };
   }
 
+  /** fetch, with network failures and timeouts reported as ForgeError. */
+  private async send(url: string, init: RequestInit): Promise<Response> {
+    try {
+      return await this.fetchImpl(url, {
+        ...init,
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch (err) {
+      const e = err as Error & { cause?: { code?: string } };
+      const why = e.name === "TimeoutError" ? "timed out" : (e.cause?.code ?? e.message);
+      throw new ForgeError(`could not reach GitHub (${why})`, undefined, true);
+    }
+  }
+
+  private async parse<T>(res: Response): Promise<T> {
+    try {
+      return (await res.json()) as T;
+    } catch {
+      throw new ForgeError("GitHub sent an unreadable response", res.status, true);
+    }
+  }
+
   private async rest<T>(repo: RepoRef, path: string): Promise<T> {
     const url = `${apiBase(repo.host)}${path}`;
     this.onRequest(`REST ${path}`);
-    const res = await this.fetchImpl(url, { headers: this.headers() });
+    const res = await this.send(url, { headers: this.headers() });
     if (!res.ok) throw await this.toError(res, path);
-    return (await res.json()) as T;
+    return this.parse<T>(res);
   }
 
   private async graphql<T>(repo: RepoRef, query: string, variables: unknown): Promise<T> {
     this.onRequest("GraphQL pullRequest");
-    const res = await this.fetchImpl(graphqlUrl(repo.host), {
+    const res = await this.send(graphqlUrl(repo.host), {
       method: "POST",
       headers: this.headers({ "content-type": "application/json" }),
       body: JSON.stringify({ query, variables }),
     });
     if (!res.ok) throw await this.toError(res, "graphql");
-    const payload = (await res.json()) as { data?: T; errors?: Array<{ message: string }> };
+    const payload = await this.parse<{ data?: T; errors?: Array<{ message: string }> }>(res);
     if (payload.errors?.length) {
       throw new ForgeError(payload.errors.map((e) => e.message).join("; "));
     }
@@ -209,10 +238,10 @@ export class GitHubForge implements Forge {
     if ((res.status === 403 || res.status === 429) && remaining === "0") {
       const reset = res.headers.get("x-ratelimit-reset");
       const when = reset ? new Date(Number(reset) * 1000).toLocaleTimeString() : "soon";
-      return new ForgeError(`GitHub rate limit exhausted; resets at ${when}`, res.status);
+      return new ForgeError(`GitHub rate limit exhausted; resets at ${when}`, res.status, true);
     }
     if (res.status === 401) {
-      return new ForgeError("GitHub rejected the token (401). Try `gh auth login`.", 401);
+      return new ForgeError("GitHub rejected the token (401). Try `gh auth login`.", 401, true);
     }
     if (res.status === 404) {
       return new ForgeError(`Not found: ${label}`, 404);
@@ -224,7 +253,7 @@ export class GitHubForge implements Forge {
     } catch {
       // non-JSON body
     }
-    return new ForgeError(`GitHub ${res.status} on ${label}${detail}`, res.status);
+    return new ForgeError(`GitHub ${res.status} on ${label}${detail}`, res.status, res.status >= 500);
   }
 
   async getPullsForCommit(repo: RepoRef, sha: string, subject?: string): Promise<PullRef[]> {
@@ -330,7 +359,7 @@ export class GitHubForge implements Forge {
       createdAt: pr!.createdAt,
       commitCount: pr!.commits.totalCount,
       changedFiles: pr!.changedFiles,
-      linkedIssues: pr!.closingIssuesReferences.nodes,
+      linkedIssues: pr!.closingIssuesReferences.nodes.map((i) => ({ ...i, body: i.body ?? "" })),
       reviews,
       issueComments,
       reviewComments,

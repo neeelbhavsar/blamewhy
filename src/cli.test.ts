@@ -3,7 +3,43 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { isEntryPoint } from "./cli.js";
+import { isEntryPoint, parseArgs } from "./cli.js";
+import { openCommand } from "./open.js";
+
+describe("parseArgs", () => {
+  it("reads numeric options", () => {
+    expect(parseArgs(["a.ts:1", "--depth", "0", "--proximity", "12"])).toMatchObject({
+      depth: 0,
+      proximity: 12,
+    });
+  });
+
+  it.each([["abc"], ["-1"], ["1.5"], [""], [undefined]])("rejects --depth %s", (value) => {
+    const argv = ["a.ts:1", "--depth", ...(value === undefined ? [] : [value])];
+    expect(() => parseArgs(argv)).toThrow(/--depth needs a whole number/);
+  });
+
+  it("rejects a missing --rev and contradictory output modes", () => {
+    expect(() => parseArgs(["a.ts:1", "--rev"])).toThrow(/--rev needs/);
+    expect(() => parseArgs(["a.ts:1", "--rev", "--json"])).toThrow(/--rev needs/);
+    expect(() => parseArgs(["a.ts:1", "--json", "--brief"])).toThrow(/cannot be combined/);
+  });
+});
+
+describe("openCommand", () => {
+  const url = "https://github.com/acme/web/pull/412";
+
+  it("picks the opener for each platform", () => {
+    expect(openCommand(url, "win32")).toEqual(["rundll32", ["url.dll,FileProtocolHandler", url]]);
+    expect(openCommand(url, "darwin")).toEqual(["open", [url]]);
+    expect(openCommand(url, "linux")).toEqual(["xdg-open", [url]]);
+  });
+
+  it("refuses anything but a web address", () => {
+    expect(() => openCommand("file:///C:/Windows/System32/calc.exe", "win32")).toThrow(/web address/);
+    expect(() => openCommand("calc.exe", "win32")).toThrow();
+  });
+});
 
 describe("isEntryPoint", () => {
   let dir: string;

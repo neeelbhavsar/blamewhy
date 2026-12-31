@@ -32,6 +32,7 @@ function prPayload(over: Record<string, unknown> = {}) {
               {
                 number: 398,
                 title: "Dropped webhook events",
+                body: null,
                 state: "CLOSED",
                 url: "https://github.com/acme/web/issues/398",
               },
@@ -117,7 +118,7 @@ describe("GitHubForge.getPullDetail", () => {
     const detail = await forge.getPullDetail(repo, 412);
 
     expect(detail).toMatchObject({ number: 412, merged: true, author: "priya", commitCount: 3 });
-    expect(detail.linkedIssues[0]?.number).toBe(398);
+    expect(detail.linkedIssues[0]).toMatchObject({ number: 398, body: "" });
     expect(detail.reviewComments).toHaveLength(1);
     expect(detail.reviewComments[0]).toMatchObject({ originalLine: 140, path: "src/payments.ts" });
     // One GraphQL round trip, not four REST calls.
@@ -166,6 +167,18 @@ describe("GitHubForge.getPullDetail", () => {
 });
 
 describe("error mapping", () => {
+  it("reports a network failure as an unavailable forge", async () => {
+    const fetchImpl = vi.fn(async () => {
+      throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ENOTFOUND" } });
+    });
+    const forge = new GitHubForge({ token: "t", fetchImpl: fetchImpl as unknown as typeof fetch });
+    await expect(forge.getPullDetail(repo, 412)).rejects.toMatchObject({
+      name: "ForgeError",
+      message: "could not reach GitHub (ENOTFOUND)",
+      unavailable: true,
+    });
+  });
+
   it("explains an exhausted rate limit", async () => {
     const fetchImpl = vi.fn(async () =>
       jsonResponse(

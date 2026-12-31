@@ -4,11 +4,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveCredential } from "./auth.js";
 import { openCache } from "./cache.js";
-import { explainLine, type LineExplanation } from "./explain.js";
+import { explainLine, type ExplainContext, type LineExplanation } from "./explain.js";
 import { GitHubForge } from "./forge/github.js";
 import type { Forge, RepoRef } from "./forge/types.js";
 import { getRemote, GitError, repoContext, toRepoRelative } from "./git.js";
-import { renderExplanation, supportsColor } from "./render.js";
+import { openUrl } from "./open.js";
+import { renderBrief, renderExplanation, supportsColor } from "./render.js";
 
 const VERSION = "0.1.0";
 const MAX_RANGE = 200;
@@ -16,6 +17,8 @@ const MAX_RANGE = 200;
 interface Args {
   target: string | null;
   json: boolean;
+  brief: boolean;
+  open: boolean;
   cache: boolean;
   verbose: boolean;
   walk: boolean;
@@ -34,6 +37,8 @@ Usage
   blamewhy <file>:<start>-<end>
 
 Options
+  --brief             short view: commit, PR, issues and the first comment
+  --open              also open the pull request in your browser
   --json              machine-readable output
   --no-cache          bypass the on-disk cache in .git/blamewhy/
   --no-walk           report the raw blame commit, without skipping noise commits
@@ -50,10 +55,22 @@ Auth
   then $GH_TOKEN, then ~/.config/blamewhy/config.json.
 `;
 
-function parseArgs(argv: string[]): Args {
+/** Read the value of a numeric option, rejecting anything but 0, 1, 2 ... */
+function parseCount(option: string, value: string | undefined): number {
+  if (value === undefined || !/^\d+$/.test(value)) {
+    throw new UsageError(
+      `${option} needs a whole number, got ${value === undefined ? "nothing" : `"${value}"`}`,
+    );
+  }
+  return Number(value);
+}
+
+export function parseArgs(argv: string[]): Args {
   const args: Args = {
     target: null,
     json: false,
+    brief: false,
+    open: false,
     cache: true,
     verbose: false,
     walk: true,
@@ -71,6 +88,12 @@ function parseArgs(argv: string[]): Args {
       case "--json":
         args.json = true;
         break;
+      case "--brief":
+        args.brief = true;
+        break;
+      case "--open":
+        args.open = true;
+        break;
       case "--no-cache":
         args.cache = false;
         break;
@@ -84,13 +107,16 @@ function parseArgs(argv: string[]): Args {
         args.verbose = true;
         break;
       case "--depth":
-        args.depth = Number(argv[++i]);
+        args.depth = parseCount(arg, argv[++i]);
         break;
       case "--proximity":
-        args.proximity = Number(argv[++i]);
+        args.proximity = parseCount(arg, argv[++i]);
         break;
       case "--rev":
         args.rev = argv[++i];
+        if (!args.rev || args.rev.startsWith("-")) {
+          throw new UsageError("--rev needs a revision, such as HEAD~1 or v1.0");
+        }
         break;
       case "-h":
       case "--help":
@@ -106,6 +132,7 @@ function parseArgs(argv: string[]): Args {
         args.target = arg;
     }
   }
+  if (args.json && args.brief) throw new UsageError("--json and --brief cannot be combined");
   return args;
 }
 
@@ -138,7 +165,7 @@ function jsonSafe(exp: LineExplanation): unknown {
   return {
     file: exp.file,
     line: exp.line,
-    commit: exp.resolution.commit,
+    commit: { ...exp.resolution.commit, body: exp.commitBody },
     chain: exp.resolution.chain,
     pull: exp.pull && {
       number: exp.pull.number,
@@ -222,6 +249,7 @@ async function main(argv: string[]): Promise<number> {
   const cache = openCache(gitDir, args.cache);
   if (args.verbose) process.stderr.write(`cache: ${cache.backend}\n`);
 
+  const ctx: ExplainContext = { forge, repo, cache };
   const results: LineExplanation[] = [];
   try {
     for (let line = target.start; line <= target.end; line++) {
@@ -229,7 +257,7 @@ async function main(argv: string[]): Promise<number> {
         root,
         relative,
         line,
-        { forge, repo, cache },
+        ctx,
         {
           maxDepth: args.depth,
           noWalk: !args.walk,
@@ -247,7 +275,7 @@ async function main(argv: string[]): Promise<number> {
   if (args.json) {
     const payload = results.length === 1 ? jsonSafe(results[0]!) : results.map(jsonSafe);
     process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
-    return 0;
+    return args.open ? openPull(results) : 0;
   }
 
   const color = args.color ?? supportsColor();
@@ -260,10 +288,30 @@ async function main(argv: string[]): Promise<number> {
       .join(",")}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    chunks.push(renderExplanation(exp, { color }));
+    chunks.push(args.brief ? renderBrief(exp, { color }) : renderExplanation(exp, { color }));
   }
   process.stdout.write(chunks.join("\n"));
-  return 0;
+  return args.open ? openPull(results) : 0;
+}
+
+/** Open the PR. A range can span several; one tab is enough of a surprise. */
+async function openPull(results: LineExplanation[]): Promise<number> {
+  const urls = [...new Set(results.flatMap((r) => (r.pull ? [r.pull.url] : [])))];
+  const first = urls[0];
+  if (!first) {
+    process.stderr.write("blamewhy: no pull request to open\n");
+    return 1;
+  }
+  if (urls.length > 1) {
+    process.stderr.write(`blamewhy: ${urls.length} pull requests found, opening the first\n`);
+  }
+  try {
+    await openUrl(first);
+    return 0;
+  } catch (err) {
+    process.stderr.write(`blamewhy: could not open ${first}: ${(err as Error).message}\n`);
+    return 1;
+  }
 }
 
 export async function run(argv: string[]): Promise<number> {

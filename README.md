@@ -51,6 +51,8 @@ $ blamewhy <file>:<start>-<end>
 
 | Option | |
 |---|---|
+| `--brief` | short view: commit, PR, issues and the first comment |
+| `--open` | also open the pull request in your browser |
 | `--json` | machine-readable output |
 | `--no-cache` | bypass the on-disk cache in `.git/blamewhy/` |
 | `--no-walk` | report the raw blame commit, without skipping noise commits |
@@ -67,7 +69,8 @@ In order: `gh auth token` → `$GITHUB_TOKEN` → `$GH_TOKEN` →
 repositories; public repositories work with any token.
 
 Without a token `blamewhy` still resolves the line to its real commit — it just
-can't show you the PR.
+can't show you the PR. The same goes when GitHub is unreachable, rate-limited or rejects
+the token: you get the commit and its full message, plus a warning.
 
 ## The hard part: noise commits
 

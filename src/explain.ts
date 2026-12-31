@@ -1,6 +1,8 @@
 import { anchorComments, type AnchoredThread } from "./anchor.js";
 import { FOREVER, SHORT_TTL, type Cache } from "./cache.js";
 import type { Forge, PullDetail, PullRef, RepoRef } from "./forge/types.js";
+import { ForgeError } from "./forge/github.js";
+import { commitBody } from "./noise.js";
 import { resolveLine, type Resolution, type ResolveOptions } from "./resolve.js";
 
 export interface ExplainTarget {
@@ -13,6 +15,8 @@ export interface LineExplanation {
   file: string;
   line: number;
   resolution: Resolution;
+  /** The authoring commit's message, minus its subject. */
+  commitBody: string;
   pull: PullDetail | null;
   matchedBy: PullRef["matchedBy"] | null;
   threads: AnchoredThread[];
@@ -48,7 +52,8 @@ async function pullDetail(
   cache: Cache,
   number: number,
 ): Promise<PullDetail> {
-  const key = `pr:${repo.host}/${repo.owner}/${repo.repo}:${number}`;
+  // Bump the version when PullDetail gains fields: merged PRs are cached forever.
+  const key = `pr2:${repo.host}/${repo.owner}/${repo.repo}:${number}`;
   const hit = cache.get<PullDetail>(key);
   if (hit) return hit;
   const detail = await forge.getPullDetail(repo, number);
@@ -56,12 +61,31 @@ async function pullDetail(
   return detail;
 }
 
+export interface ExplainContext {
+  forge: Forge | null;
+  repo: RepoRef | null;
+  cache: Cache;
+  /**
+   * Set once the forge proves unreachable, so the rest of a range reports it
+   * without waiting on more doomed requests. Cached PRs are still used.
+   */
+  forgeDown?: ForgeError;
+}
+
+/** Stand-in for a forge that already failed: cache hits work, requests don't. */
+function downForge(name: string, error: ForgeError): Forge {
+  const fail = async (): Promise<never> => {
+    throw error;
+  };
+  return { name, getPullsForCommit: fail, getPullDetail: fail };
+}
+
 /** Resolve one line all the way to its PR, review threads and linked issues. */
 export async function explainLine(
   root: string,
   file: string,
   line: number,
-  ctx: { forge: Forge | null; repo: RepoRef | null; cache: Cache },
+  ctx: ExplainContext,
   options: ExplainOptions = {},
 ): Promise<LineExplanation> {
   const warnings: string[] = [];
@@ -77,6 +101,7 @@ export async function explainLine(
     file,
     line,
     resolution,
+    commitBody: "",
     pull: null,
     matchedBy: null,
     threads: [],
@@ -87,12 +112,34 @@ export async function explainLine(
     warnings.push("this line is not committed yet");
     return result;
   }
+  result.commitBody = await commitBody(root, resolution.commit.sha);
   if (!ctx.forge || !ctx.repo) return result;
 
+  try {
+    const forge = ctx.forgeDown ? downForge(ctx.forge.name, ctx.forgeDown) : ctx.forge;
+    await attachPull(result, forge, ctx.repo, ctx.cache, options);
+  } catch (err) {
+    // The blame result stands on its own; losing the PR must not lose it too.
+    if (!(err instanceof ForgeError)) throw err;
+    if (err.unavailable) ctx.forgeDown = err;
+    warnings.push(`PR lookup failed, showing the commit only: ${err.message}`);
+  }
+  return result;
+}
+
+/** Fill in the PR, its warnings, and the threads near the line. */
+async function attachPull(
+  result: LineExplanation,
+  forge: Forge,
+  repo: RepoRef,
+  cache: Cache,
+  options: ExplainOptions,
+): Promise<void> {
+  const { resolution, warnings } = result;
   const pulls = await pullsForCommit(
-    ctx.forge,
-    ctx.repo,
-    ctx.cache,
+    forge,
+    repo,
+    cache,
     resolution.commit.sha,
     resolution.commit.summary,
   );
@@ -101,10 +148,10 @@ export async function explainLine(
     warnings.push(
       "no pull request found for this commit (direct push, or a rebase-merge that rewrote the SHA)",
     );
-    return result;
+    return;
   }
 
-  const detail = await pullDetail(ctx.forge, ctx.repo, ctx.cache, best.number);
+  const detail = await pullDetail(forge, repo, cache, best.number);
   result.pull = detail;
   result.matchedBy = best.matchedBy;
   if (best.matchedBy === "message") {
@@ -123,6 +170,4 @@ export async function explainLine(
     resolution.blame.originalLine,
     { proximity: options.proximity ?? 5 },
   );
-
-  return result;
 }

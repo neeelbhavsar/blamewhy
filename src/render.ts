@@ -9,6 +9,10 @@ export interface RenderOptions {
   width?: number;
 }
 
+/** Keep a PR that closes many issues from burying the review comments. */
+const MAX_ISSUE_BODIES = 3;
+const ISSUE_LINES = 8;
+
 const ANSI = {
   reset: "[0m",
   bold: "[1m",
@@ -80,10 +84,27 @@ function wrapText(text: string, width: number, indent: string): string[] {
 function tidyBody(body: string): string {
   return body
     .replace(/\r/g, "")
+    .replace(/<!--[\s\S]*?-->/g, "")
     .replace(/^>\s?/gm, "")
     .replace(/```[\s\S]*?```/g, "[code]")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+/** Wrap `body`, cut to `max` lines, saying so when something was left out. */
+function excerpt(body: string, width: number, indent: string, max: number): string[] {
+  const lines = wrapText(tidyBody(body), width - indent.length - 1, indent);
+  if (lines.length <= max) return lines;
+  const kept = lines.slice(0, max);
+  while (kept.at(-1) === "") kept.pop();
+  return [...kept, `${indent}[...]`];
+}
+
+/** Drop bookkeeping trailers (`Signed-off-by:` …) that say nothing about why. */
+function tidyCommitBody(body: string): string {
+  return tidyBody(
+    body.replace(/^(?:signed-off-by|co-authored-by|reviewed-by|acked-by|tested-by|change-id):.*$/gim, ""),
+  );
 }
 
 export function renderExplanation(exp: LineExplanation, options: RenderOptions = {}): string {
@@ -115,6 +136,8 @@ export function renderExplanation(exp: LineExplanation, options: RenderOptions =
       out.push(`  ${c.dim(label)}   ${c.green(short)}  ${c.bold(step.summary)}`);
       const meta = [step.author, formatDate(step.authorTime)].filter(Boolean).join(" · ");
       if (meta) out.push(`  ${" ".repeat(13)}${c.dim(meta)}`);
+      const message = tidyCommitBody(exp.commitBody);
+      if (message) out.push("", ...wrapText(message, width - 6, "     "));
     }
   });
 
@@ -134,12 +157,15 @@ export function renderExplanation(exp: LineExplanation, options: RenderOptions =
     }
     out.push(`  ${c.dim(pr.url)}`);
 
-    for (const issue of pr.linkedIssues) {
+    for (const [i, issue] of pr.linkedIssues.entries()) {
       out.push(
         `  ${c.dim("→")} ${c.magenta(`#${issue.number}`)} ${issue.title} ${c.dim(
           `(${issue.state.toLowerCase()})`,
         )}`,
       );
+      if (i < MAX_ISSUE_BODIES) {
+        out.push(...excerpt(issue.body, width, "     ", ISSUE_LINES).map((l) => c.dim(l)));
+      }
     }
   }
 
@@ -161,6 +187,36 @@ export function renderExplanation(exp: LineExplanation, options: RenderOptions =
 
   out.push("");
   return out.join("\n");
+}
+
+/** The short view: one line each for commit, PR and issues, then one comment. */
+export function renderBrief(exp: LineExplanation, options: RenderOptions = {}): string {
+  const c = new Painter(options.color ?? supportsColor());
+  const width = Math.min(Math.max(options.width ?? process.stdout.columns ?? 80, 60), 100);
+  const { commit } = exp.resolution;
+  const out = [c.bold(`${exp.file}:${exp.line}`)];
+
+  if (commit.status === "uncommitted") {
+    out.push(`  ${c.red("not committed yet")}`);
+  } else {
+    const meta = [commit.author, formatDate(commit.authorTime)].filter(Boolean).join(" · ");
+    out.push(`  ${c.green(commit.sha.slice(0, 7))}  ${commit.summary}  ${c.dim(meta)}`);
+    if (exp.pull) {
+      out.push(`  ${c.cyan(`PR #${exp.pull.number}`)}  ${exp.pull.title}  ${c.dim(exp.pull.url)}`);
+      for (const issue of exp.pull.linkedIssues) {
+        out.push(`  ${c.magenta(`#${issue.number}`)}  ${issue.title}`);
+      }
+    }
+    // Threads are sorted with direct hits first, then nearest.
+    const thread = exp.threads[0];
+    const comment = thread?.comments[0];
+    if (thread && comment) {
+      const where = thread.relevance === "direct" ? "" : ` ${c.dim(`(${thread.distance} away)`)}`;
+      out.push(`  ${c.bold(comment.author)}${where}:`, ...excerpt(comment.body, width, "     ", 3));
+    }
+    for (const warning of exp.warnings) out.push(`  ${c.yellow("!")} ${c.dim(warning)}`);
+  }
+  return `${out.join("\n")}\n`;
 }
 
 function renderThread(
@@ -217,8 +273,16 @@ function renderFallback(exp: LineExplanation, c: Painter, width: number): string
     return out;
   }
 
-  out.push(`  ${c.dim("no review comments on this line — showing the PR description:")}`);
-  if (body) {
+  // Squash merges often copy the PR description into the commit message.
+  const repeated = body !== "" && body === tidyCommitBody(exp.commitBody);
+  out.push(
+    `  ${c.dim(
+      repeated
+        ? "no review comments on this line — the PR description matches the commit message above"
+        : "no review comments on this line — showing the PR description:",
+    )}`,
+  );
+  if (body && !repeated) {
     out.push("");
     out.push(...wrapText(body.split("\n\n").slice(0, 3).join("\n\n"), width - 6, "     "));
   }
