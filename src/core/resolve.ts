@@ -285,7 +285,8 @@ export async function resolveLines(
         parentSha,
         blamedFile,
         parentFile,
-        walk.line,
+        // Where the line sat in that commit; later commits may have moved it.
+        entry.originalLine,
         entry.content,
       );
       return { ...walk, rev: parentSha, file: parentFile, line };

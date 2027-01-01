@@ -5,13 +5,14 @@ import { fileURLToPath } from "node:url";
 import { resolveCredential } from "../forge/auth.js";
 import { openCache } from "../core/cache.js";
 import { diffBase, explainDiff, type DiffExplanation } from "../core/diff.js";
+import { explainHistory, type LineHistory } from "../core/history.js";
 import { explainLines, type ExplainContext, type LineExplanation } from "../core/explain.js";
 import { GitHubForge } from "../forge/github.js";
 import type { Forge, RepoRef } from "../forge/types.js";
 import { getRemote, GitError, repoContext, toRepoRelative } from "../git/git.js";
-import { parseArgs, parseTarget, USAGE, UsageError, VERSION, type Args } from "./args.js";
+import { parseArgs, parseTarget, USAGE, UsageError, VERSION, type Args, type Target } from "./args.js";
 import { openUrl } from "./open.js";
-import { distinct, renderBrief, renderDiff, renderExplanation, supportsColor } from "./render.js";
+import { distinct, renderBrief, renderDiff, renderHistory, renderExplanation, supportsColor } from "./render.js";
 
 function jsonSafe(exp: LineExplanation): unknown {
   return {
@@ -73,6 +74,8 @@ async function main(argv: string[]): Promise<number> {
   const cwd = path.dirname(path.resolve(target.file));
   const { root, gitDir } = await repoContext(fs.existsSync(cwd) ? cwd : process.cwd());
   const relative = toRepoRelative(root, target.file);
+
+  if (args.history) return runHistory(args, root, gitDir, relative, target);
 
   const { ctx, warnings } = await connect(root, gitDir, args);
   let results: LineExplanation[];
@@ -145,6 +148,62 @@ async function connect(
   return { ctx: { forge, repo, cache }, warnings };
 }
 
+/** When GitHub is unreachable, say so once rather than under every section. */
+function liftForgeWarning(
+  ctx: ExplainContext,
+  warnings: string[],
+  explanations: LineExplanation[],
+): void {
+  if (!ctx.forgeDown) return;
+  const { message } = ctx.forgeDown;
+  warnings.push(`PR lookup failed, showing commits only: ${message}`);
+  for (const exp of explanations) {
+    exp.warnings = exp.warnings.filter((w) => !w.endsWith(message));
+  }
+}
+
+/** `--history`: every meaningful change to one line. */
+async function runHistory(
+  args: Args,
+  root: string,
+  gitDir: string,
+  file: string,
+  target: Target,
+): Promise<number> {
+  if (target.start !== target.end) throw new UsageError("--history works on one line at a time");
+
+  const { ctx, warnings } = await connect(root, gitDir, args);
+  let history: LineHistory;
+  try {
+    history = await explainHistory(root, file, target.start, ctx, {
+      maxDepth: args.depth,
+      noWalk: !args.walk,
+      proximity: args.proximity,
+      ...(args.rev ? { rev: args.rev } : {}),
+    });
+  } finally {
+    ctx.cache.close();
+  }
+  if (history.more) warnings.push("older changes are not shown");
+
+  if (args.json) {
+    const changes = history.changes.map(({ before, after, explanation }) => ({
+      before,
+      after,
+      ...(jsonSafe(explanation) as object),
+    }));
+    const payload = { file, line: target.start, changes, more: history.more, warnings };
+    process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
+    return 0;
+  }
+
+  liftForgeWarning(ctx, warnings, history.changes.map((change) => change.explanation));
+  const color = args.color ?? supportsColor();
+  process.stdout.write(renderHistory(`${file}:${target.start}`, history, { color }));
+  for (const w of warnings) process.stdout.write(`\n  ! ${w}\n`);
+  return 0;
+}
+
 /** `blamewhy diff`: why the lines being edited or deleted were there. */
 async function runDiff(args: Args): Promise<number> {
   const { root, gitDir } = await repoContext(process.cwd());
@@ -182,14 +241,7 @@ async function runDiff(args: Args): Promise<number> {
     return 0;
   }
 
-  if (ctx.forgeDown) {
-    // Say it once at the end rather than under every section.
-    const { message } = ctx.forgeDown;
-    warnings.push(`PR lookup failed, showing commits only: ${message}`);
-    for (const { explanation } of diff.groups) {
-      explanation.warnings = explanation.warnings.filter((w) => !w.endsWith(message));
-    }
-  }
+  liftForgeWarning(ctx, warnings, diff.groups.map((group) => group.explanation));
   process.stdout.write(renderDiff(diff, { color: args.color ?? supportsColor() }));
   if (diff.groups.length > 0) for (const w of warnings) process.stdout.write(`\n  ! ${w}\n`);
   return 0;

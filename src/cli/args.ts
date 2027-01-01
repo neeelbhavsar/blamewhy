@@ -13,6 +13,7 @@ export interface Args {
   base: string | undefined;
   json: boolean;
   brief: boolean;
+  history: boolean;
   open: boolean;
   cache: boolean;
   verbose: boolean;
@@ -35,6 +36,7 @@ Usage
 
 Options
   --brief             short view: commit, PR, issues and the first comment
+  --history           every meaningful change to one line, newest first
   --open              also open the pull request in your browser
   --json              machine-readable output
   --no-cache          bypass the on-disk cache in .git/blamewhy/
@@ -69,6 +71,7 @@ export function parseArgs(argv: string[]): Args {
     base: undefined,
     json: false,
     brief: false,
+    history: false,
     open: false,
     cache: true,
     verbose: false,
@@ -89,6 +92,9 @@ export function parseArgs(argv: string[]): Args {
         break;
       case "--brief":
         args.brief = true;
+        break;
+      case "--history":
+        args.history = true;
         break;
       case "--open":
         args.open = true;
@@ -140,6 +146,11 @@ export function parseArgs(argv: string[]): Args {
     }
   }
   if (args.json && args.brief) throw new UsageError("--json and --brief cannot be combined");
+  if (args.history) {
+    if (args.diff) throw new UsageError("--history works on a line, not with diff");
+    if (args.open) throw new UsageError("--history and --open cannot be combined");
+    if (args.brief) throw new UsageError("--history is already brief; leave out --brief");
+  }
   if (args.diff && args.rev) throw new UsageError("diff does not take --rev; use: diff <commit>");
   if (args.diff && args.open) throw new UsageError("--open works on a line, not with diff");
   return args;

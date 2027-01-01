@@ -8,6 +8,7 @@ For the short version, see the [README](../README.md#how-it-works).
 | Connect all the steps for one line | [`src/core/explain.ts`](../src/core/explain.ts) |
 | Blame the line and walk back | [`src/core/resolve.ts`](../src/core/resolve.ts) |
 | Find the lines a diff touches | [`src/core/diff.ts`](../src/core/diff.ts) |
+| Follow one line through its changes | [`src/core/history.ts`](../src/core/history.ts) |
 | Decide if a commit is noise | [`src/core/noise.ts`](../src/core/noise.ts) |
 | Get the PR from GitHub | [`src/forge/github.ts`](../src/forge/github.ts) |
 | Match comments to the line | [`src/core/anchor.ts`](../src/core/anchor.ts) |
@@ -73,6 +74,18 @@ Splitting them keeps the answer the same either way.
 3. **Explain them** as they were in the base version, grouped by file and commit.
 
 It looks up at most 2,000 lines, and says how many it left out.
+
+## `--history`
+
+After finding the commit that wrote a line, `--history` looks at what that commit replaced:
+
+- If one of the replaced lines is similar enough, it's the same line before the edit, and
+  the search goes on from there.
+- If nothing was replaced, or nothing is similar, the line started here.
+
+Similarity is the share of letter pairs two lines have in common, ignoring spacing and quote
+style. Commits that only changed those, or a trailing comma, are left out. It's a judgement call, so a line that was completely rewritten counts as new. At most
+20 changes are shown.
 
 ## Caching
 

@@ -29,6 +29,13 @@ describe("parseArgs", () => {
     expect(() => parseArgs(["diff", "--open"])).toThrow(/--open works on a line/);
   });
 
+  it("rejects options that make no sense with --history", () => {
+    expect(parseArgs(["a.ts:1", "--history"])).toMatchObject({ history: true });
+    expect(() => parseArgs(["diff", "--history"])).toThrow(/works on a line/);
+    expect(() => parseArgs(["a.ts:1", "--history", "--open"])).toThrow(/cannot be combined/);
+    expect(() => parseArgs(["a.ts:1", "--history", "--brief"])).toThrow(/already brief/);
+  });
+
   it("rejects a missing --rev and contradictory output modes", () => {
     expect(() => parseArgs(["a.ts:1", "--rev"])).toThrow(/--rev needs/);
     expect(() => parseArgs(["a.ts:1", "--rev", "--json"])).toThrow(/--rev needs/);

@@ -93,6 +93,7 @@ skip this if you already use the GitHub CLI.
 blamewhy src/payments.ts:142             # one line
 blamewhy src/payments.ts:140-160         # a range of lines
 blamewhy src/payments.ts:142 --brief     # short view
+blamewhy src/payments.ts:142 --history   # every change to the line
 blamewhy src/payments.ts:142 --open      # also open the PR in your browser
 blamewhy src/payments.ts:142 --json      # for scripts
 ```
@@ -118,12 +119,39 @@ index.js:63
 
 It covers lines you edited or deleted. New lines and whitespace changes are left out.
 
+### See how a line got here
+
+`--history` shows every meaningful change to one line, newest first, with the pull request
+behind each. Formatting commits are skipped, and moved or renamed code is followed.
+
+```bash
+blamewhy src/payments.ts:142 --history
+```
+
+```text
+src/payments.ts:142  3 changes, newest first
+
+Changed
+  - await retry(handle, { attempts: 9 });
+  + await retry(handle, { attempts: 3 });
+  d4e5f6a  fix: cap webhook retries  Priya Shah · 14 Aug 2023
+  PR #412  fix: cap webhook retries  https://github.com/acme/web/pull/412
+
+Changed
+  - await handle();
+  + await retry(handle, { attempts: 9 });
+  ...
+```
+
+<sub>Example output with made-up data.</sub>
+
 <details>
 <summary><b>All options</b></summary>
 
 | Option | What it does |
 |---|---|
 | `--brief` | Short view: commit, PR, issues and the first comment |
+| `--history` | Every meaningful change to one line, newest first |
 | `--open` | Also open the pull request in your browser |
 | `--json` | Machine-readable output |
 | `--rev <rev>` | Look at this revision instead of the working tree |
@@ -208,7 +236,6 @@ New here? Start with [`src/core/explain.ts`](src/core/explain.ts). It connects a
 
 ## Roadmap
 
-- [ ] `--history`: every meaningful change to a line
 - [ ] GitLab support
 
 ## Contributing

@@ -112,7 +112,8 @@ export async function explainLines(
   );
 }
 
-async function explainResolution(
+/** Add the pull request and discussion to a line that is already resolved. */
+export async function explainResolution(
   root: string,
   file: string,
   resolution: Resolution,
