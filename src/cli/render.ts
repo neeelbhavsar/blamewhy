@@ -105,7 +105,7 @@ function excerpt(body: string, width: number, indent: string, max: number): stri
 }
 
 /** Drop bookkeeping trailers (`Signed-off-by:` …) that say nothing about why. */
-function tidyCommitBody(body: string): string {
+export function tidyCommitBody(body: string): string {
   return tidyBody(
     body.replace(/^(?:signed-off-by|co-authored-by|reviewed-by|acked-by|tested-by|change-id):.*$/gim, ""),
   );

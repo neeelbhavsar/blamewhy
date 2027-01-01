@@ -2,26 +2,52 @@
   "name": "blamewhy",
   "displayName": "blamewhy",
   "description": "See why a line of code exists: its real commit, pull request, linked issue and review comments.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "blamewhy",
   "license": "MIT",
   "type": "module",
   "main": "./dist/extension.cjs",
   "icon": "media/icon.png",
-  "galleryBanner": { "color": "#0d1117", "theme": "dark" },
-  "engines": { "vscode": "^1.95.0" },
-  "categories": ["SCM Providers", "Other"],
-  "keywords": ["git", "blame", "github", "pull request", "code review"],
+  "galleryBanner": {
+    "color": "#0d1117",
+    "theme": "dark"
+  },
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "SCM Providers",
+    "Other"
+  ],
+  "keywords": [
+    "git",
+    "blame",
+    "github",
+    "pull request",
+    "code review"
+  ],
   "repository": {
     "type": "git",
     "url": "https://github.com/neeelbhavsar/blamewhy.git",
     "directory": "vscode"
   },
   "homepage": "https://github.com/neeelbhavsar/blamewhy#readme",
-  "bugs": { "url": "https://github.com/neeelbhavsar/blamewhy/issues" },
-  "files": ["dist/extension.cjs", "media/icon.png", "README.md", "CHANGELOG.md", "LICENSE"],
-  "extensionKind": ["workspace"],
-  "activationEvents": ["onStartupFinished"],
+  "bugs": {
+    "url": "https://github.com/neeelbhavsar/blamewhy/issues"
+  },
+  "files": [
+    "dist/extension.cjs",
+    "media/icon.png",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "capabilities": {
     "virtualWorkspaces": false,
     "untrustedWorkspaces": {
@@ -31,17 +57,40 @@
   },
   "contributes": {
     "commands": [
-      { "command": "blamewhy.showLine", "category": "blamewhy", "title": "Why Is This Line Here?" },
-      { "command": "blamewhy.diff", "category": "blamewhy", "title": "Explain My Uncommitted Changes" },
-      { "command": "blamewhy.diffBranch", "category": "blamewhy", "title": "Explain Changes Since a Branch..." },
-      { "command": "blamewhy.signIn", "category": "blamewhy", "title": "Sign In to GitHub" }
+      {
+        "command": "blamewhy.showLine",
+        "category": "blamewhy",
+        "title": "Why Is This Line Here?"
+      },
+      {
+        "command": "blamewhy.diff",
+        "category": "blamewhy",
+        "title": "Explain My Uncommitted Changes"
+      },
+      {
+        "command": "blamewhy.diffBranch",
+        "category": "blamewhy",
+        "title": "Explain Changes Since a Branch..."
+      },
+      {
+        "command": "blamewhy.signIn",
+        "category": "blamewhy",
+        "title": "Sign In to GitHub"
+      }
     ],
     "menus": {
       "editor/context": [
-        { "command": "blamewhy.showLine", "when": "resourceScheme == file", "group": "navigation@90" }
+        {
+          "command": "blamewhy.showLine",
+          "when": "resourceScheme == file",
+          "group": "navigation@90"
+        }
       ],
       "commandPalette": [
-        { "command": "blamewhy.showLine", "when": "resourceScheme == file" }
+        {
+          "command": "blamewhy.showLine",
+          "when": "resourceScheme == file"
+        }
       ]
     },
     "configuration": {

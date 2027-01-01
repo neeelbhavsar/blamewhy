@@ -5,13 +5,15 @@
 **`git blame` tells you who. `blamewhy` tells you why.**
 
 Point it at a line of code. Get the commit that really wrote it, the pull request,<br>
-the linked issue, and what reviewers said about that line.
+the linked issue, and what reviewers said about that line.<br>
+In your terminal or in VS Code.
 
+[![VS Code extension](docs/assets/badge-vscode.svg)](https://marketplace.visualstudio.com/items?itemName=blamewhy.blamewhy)
 [![Tests: Linux, macOS and Windows](docs/assets/badge-tests.svg)](https://github.com/neeelbhavsar/blamewhy/actions)
 [![License: MIT](docs/assets/badge-license.svg)](LICENSE)
 [![Node.js 18 or later](docs/assets/badge-node.svg)](https://nodejs.org)
 
-[Quick start](#quick-start) · [Usage](#usage) · [How it works](#how-it-works) · [Project structure](#project-structure) · [Contributing](CONTRIBUTING.md)
+[Quick start](#quick-start) · [VS Code](#vs-code-extension) · [Usage](#usage) · [How it works](#how-it-works) · [Project structure](#project-structure) · [Contributing](CONTRIBUTING.md)
 
 <img src="docs/assets/demo.svg" alt="Example output: blamewhy skips a prettier commit, then shows the real commit, pull request, linked issue and review comments" width="800">
 
@@ -39,6 +41,8 @@ It only shows what people actually wrote. It uses no AI and never guesses at int
 
 ## Quick start
 
+Prefer your editor? Go to [VS Code extension](#vs-code-extension).
+
 You need [Node.js](https://nodejs.org) 18 or later, and git.
 
 **1. Install**
@@ -65,6 +69,23 @@ To try it without installing, use `npx @blamewhy/cli src/payments.ts:142`.
 
 > [!NOTE]
 > The package is `@blamewhy/cli`. `blame-why` on npm is a different project.
+
+## VS Code extension
+
+**[Install it from the Marketplace](https://marketplace.visualstudio.com/items?itemName=blamewhy.blamewhy)**, or search for
+`blamewhy` in the Extensions panel. You only need git, not the
+command-line tool.
+
+<img src="docs/assets/vscode-demo.png" alt="Hovering over a line in VS Code shows its commit, pull request, issue and review comment, with the full details open beside the code" width="800">
+
+<sub>Illustration with made-up data.</sub>
+
+- **Hover over a line** to see its commit, pull request, issue and review comment.
+- **Right-click → Why Is This Line Here?** to open the full details beside your code.
+- **Explain My Uncommitted Changes** to see why the lines you're changing were there.
+
+To see pull requests, run **blamewhy: Sign In to GitHub** from the Command Palette. You can
+skip this if you already use the GitHub CLI.
 
 ## Usage
 
@@ -188,7 +209,6 @@ New here? Start with [`src/core/explain.ts`](src/core/explain.ts). It connects a
 ## Roadmap
 
 - [ ] `--history`: every meaningful change to a line
-- [ ] VS Code extension: hover over a line to see why
 - [ ] GitLab support
 
 ## Contributing

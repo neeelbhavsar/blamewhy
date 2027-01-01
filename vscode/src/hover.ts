@@ -1,4 +1,4 @@
-import { formatDate, tidyBody } from "../../src/cli/render.js";
+import { formatDate, tidyBody, tidyCommitBody } from "../../src/cli/render.js";
 import type { LineExplanation } from "../../src/core/explain.js";
 
 const MAX_QUOTE = 400;
@@ -24,10 +24,26 @@ function link(label: string, url: string): string {
   return safe ? `[${escapeMarkdown(label)}](${url})` : escapeMarkdown(label);
 }
 
-function quote(body: string): string {
-  const text = tidyBody(body).replace(/\s+/g, " ");
+/** Undo hard wrapping, but keep list items and paragraphs on their own lines. */
+function unwrap(text: string): string[] {
+  const out: string[] = [];
+  let fresh = true;
+  for (const line of text.split("\n").map((l) => l.trim())) {
+    if (fresh || /^([-*•]|\d+[.)])\s/.test(line)) {
+      if (line) out.push(line);
+    } else if (line) {
+      out[out.length - 1] += ` ${line}`;
+    }
+    fresh = line === "";
+  }
+  return out;
+}
+
+/** A block quote of text that has already been tidied. */
+function quote(text: string): string {
   const cut = text.length > MAX_QUOTE ? `${text.slice(0, MAX_QUOTE).trimEnd()}...` : text;
-  return `> ${escapeMarkdown(cut)}`;
+  // Two trailing spaces are a markdown line break.
+  return unwrap(cut).map((line) => `> ${escapeMarkdown(line)}`).join("  \n");
 }
 
 /** The hover text for one line, as markdown. Null for lines with no history. */
@@ -60,9 +76,10 @@ export function hoverMarkdown(exp: LineExplanation, options: HoverOptions): stri
   const comment = thread?.comments[0];
   if (thread && comment) {
     const where = thread.relevance === "direct" ? "on this line" : `${thread.distance} lines away`;
-    parts.push(`**${escapeMarkdown(comment.author)}** ${where}:`, quote(comment.body));
-  } else if (exp.commitBody) {
-    parts.push(quote(exp.commitBody));
+    parts.push(`**${escapeMarkdown(comment.author)}** ${where}:`, quote(tidyBody(comment.body)));
+  } else {
+    const message = tidyCommitBody(exp.commitBody);
+    if (message) parts.push(quote(message));
   }
 
   const links = [`[Show details](${options.detailsLink})`];

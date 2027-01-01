@@ -48,6 +48,19 @@ describe("hoverMarkdown", () => {
     expect(text).toContain("Skipped 1 formatting commit*");
   });
 
+  it("keeps list items apart, joins wrapped lines and drops trailers", () => {
+    const commitBody =
+      "Two changes\nat once:\n\n- first one,\n  wrapped\n- second\n\nCo-Authored-By: Bot <bot@example.com>";
+    const text = hoverMarkdown(explanation({ commitBody }), options)!;
+    expect(text).toContain("> Two changes at once\\:  \n> \\- first one, wrapped  \n> \\- second\n\n");
+    expect(text).not.toContain("Bot");
+  });
+
+  it("shows no empty quote when the message is only trailers", () => {
+    const text = hoverMarkdown(explanation({ commitBody: "Signed-off-by: A <a@b.c>" }), options)!;
+    expect(text).not.toContain(">");
+  });
+
   it("has nothing to say about uncommitted lines", () => {
     expect(hoverMarkdown(explanation({}, [step({ status: "uncommitted" })]), options)).toBeNull();
   });
