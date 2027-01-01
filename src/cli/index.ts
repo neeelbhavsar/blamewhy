@@ -133,7 +133,9 @@ async function connect(
     const credential = await resolveCredential(remote.host);
     if (!credential) {
       warnings.push(
-        "no GitHub token found — run `gh auth login` or set $GITHUB_TOKEN to see PR discussion",
+        /^(www\.)?github\.com$/i.test(remote.host)
+          ? "no GitHub token found — run `gh auth login` or set $GITHUB_TOKEN to see PR discussion"
+          : `no login for ${remote.host} — if you trust it, run \`gh auth login --hostname ${remote.host}\``,
       );
     } else {
       if (args.verbose) process.stderr.write(`auth: ${credential.source}\n`);

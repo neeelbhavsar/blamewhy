@@ -127,6 +127,9 @@ In this order:
 3. `$GH_TOKEN`
 4. `~/.config/blamewhy/config.json` (`%APPDATA%\blamewhy\config.json` on Windows)
 
+`$GITHUB_TOKEN` and `$GH_TOKEN` are only used for github.com. For GitHub Enterprise, run
+`gh auth login --hostname <your host>`.
+
 Private repositories need a token that can read them.
 
 With no token, or when GitHub can't be reached, you still get the commit and its full

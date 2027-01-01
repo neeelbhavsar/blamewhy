@@ -24,11 +24,29 @@ export function configFile(): string {
   return path.join(configDir(), "config.json");
 }
 
+const TOKEN_VARIABLES = new Set([
+  "GITHUB_TOKEN",
+  "GH_TOKEN",
+  "GITHUB_ENTERPRISE_TOKEN",
+  "GH_ENTERPRISE_TOKEN",
+]);
+
+/**
+ * The environment minus GitHub tokens. Given one, `gh auth token` repeats it
+ * for hosts it was never meant for; without, it only knows real logins.
+ */
+export function withoutTokens(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return Object.fromEntries(
+    Object.entries(env).filter(([name]) => !TOKEN_VARIABLES.has(name.toUpperCase())),
+  );
+}
+
 async function ghToken(host: string): Promise<string | null> {
   try {
     const { stdout } = await execFileAsync("gh", ["auth", "token", "--hostname", host], {
       windowsHide: true,
       timeout: 10_000,
+      env: withoutTokens(process.env),
     });
     const token = stdout.trim();
     return token || null;
@@ -64,12 +82,19 @@ export function saveToken(host: string, token: string): void {
  * Zero-config auth: borrow the GitHub CLI's token if it is installed and
  * logged in, then fall back to the usual environment variables, then to our
  * own config file.
+ *
+ * The host comes from the repository's remote, which anyone can set. The
+ * environment variables don't say which host they are for, so they only ever go
+ * to github.com. Other hosts need a login or config entry that names them.
  */
 export async function resolveCredential(host: string): Promise<Credential | null> {
   const fromGh = await ghToken(host);
   if (fromGh) return { token: fromGh, source: "gh-cli" };
-  if (process.env.GITHUB_TOKEN) return { token: process.env.GITHUB_TOKEN, source: "GITHUB_TOKEN" };
-  if (process.env.GH_TOKEN) return { token: process.env.GH_TOKEN, source: "GH_TOKEN" };
+  if (/^(www\.)?github\.com$/i.test(host)) {
+    const { GITHUB_TOKEN, GH_TOKEN } = process.env;
+    if (GITHUB_TOKEN) return { token: GITHUB_TOKEN, source: "GITHUB_TOKEN" };
+    if (GH_TOKEN) return { token: GH_TOKEN, source: "GH_TOKEN" };
+  }
   const fromFile = fileToken(host);
   if (fromFile) return { token: fromFile, source: "config-file" };
   return null;

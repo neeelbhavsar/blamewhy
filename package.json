@@ -1,6 +1,6 @@
 {
   "name": "@blamewhy/cli",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "git blame tells you who. blamewhy tells you why.",
   "type": "module",
   "bin": {
