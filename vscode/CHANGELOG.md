@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- Fixed a failed lookup, or the wrong commit, for lines that were reformatted and later moved.
+
 ## 0.1.1
 
 - Commit messages in the hover keep their list items on separate lines.

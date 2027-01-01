@@ -1,5 +1,6 @@
 import type { AnchoredThread } from "../core/anchor.js";
 import type { DiffExplanation } from "../core/diff.js";
+import type { LineHistory } from "../core/history.js";
 import type { LineExplanation } from "../core/explain.js";
 import type { ReviewComment } from "../forge/types.js";
 
@@ -251,6 +252,35 @@ export function renderDiff(diff: DiffExplanation, options: RenderOptions = {}): 
     return renderBrief(group.explanation, { ...options, color, width, heading });
   });
   return [`${c.dim(intro)}\n`, ...sections].join("\n");
+}
+
+/** Each meaningful change to one line, for `--history`. */
+export function renderHistory(
+  target: string,
+  history: LineHistory,
+  options: RenderOptions = {},
+): string {
+  const color = options.color ?? supportsColor();
+  const c = new Painter(color);
+  const width = Math.min(Math.max(options.width ?? process.stdout.columns ?? 80, 60), 100);
+  const clip = (text: string): string => {
+    const line = text.trim();
+    return line.length > width - 6 ? `${line.slice(0, width - 9)}...` : line;
+  };
+
+  const count = history.changes.length;
+  const intro = `${c.bold(target)}  ${c.dim(
+    `${history.more ? "latest " : ""}${count} change${count === 1 ? "" : "s"}, newest first`,
+  )}\n`;
+  const sections = history.changes.map(({ before, after, explanation }) => {
+    const heading = [
+      c.bold(before === null ? "Added" : "Changed"),
+      ...(before === null ? [] : [`  ${c.red(`- ${clip(before)}`)}`]),
+      `  ${c.green(`+ ${clip(after)}`)}`,
+    ].join("\n");
+    return renderBrief(explanation, { ...options, color, width, heading });
+  });
+  return [intro, ...sections].join("\n");
 }
 
 function renderThread(

@@ -2,7 +2,7 @@
   "name": "blamewhy",
   "displayName": "blamewhy",
   "description": "See why a line of code exists: its real commit, pull request, linked issue and review comments.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "blamewhy",
   "license": "MIT",
   "type": "module",
