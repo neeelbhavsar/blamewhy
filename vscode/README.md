@@ -5,6 +5,10 @@
 Hover over a line of code to see the commit that really wrote it, its pull request, the
 linked issue, and what reviewers said about that line.
 
+![Hovering over a line in VS Code shows its commit, pull request, issue and review comment, with the full details open beside the code](https://raw.githubusercontent.com/neeelbhavsar/blamewhy/main/docs/assets/vscode-demo.png)
+
+*Illustration with made-up data.*
+
 ## Features
 
 - **Hover over a line** to see why it's there. Commits that only changed formatting are
