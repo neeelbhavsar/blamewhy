@@ -11,7 +11,7 @@ import type { Forge, RepoRef } from "../forge/types.js";
 import { getRemote, GitError, repoContext, toRepoRelative } from "../git/git.js";
 import { parseArgs, parseTarget, USAGE, UsageError, VERSION, type Args } from "./args.js";
 import { openUrl } from "./open.js";
-import { renderBrief, renderDiff, renderExplanation, supportsColor } from "./render.js";
+import { distinct, renderBrief, renderDiff, renderExplanation, supportsColor } from "./render.js";
 
 function jsonSafe(exp: LineExplanation): unknown {
   return {
@@ -99,17 +99,9 @@ async function main(argv: string[]): Promise<number> {
   }
 
   const color = args.color ?? supportsColor();
-  const seen = new Set<string>();
-  const chunks: string[] = [];
-  for (const exp of results) {
-    // Collapse a range down to one section per distinct authoring commit.
-    const key = `${exp.resolution.commit.sha}:${exp.pull?.number ?? ""}:${exp.threads
-      .map((t) => t.comments[0]?.id)
-      .join(",")}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    chunks.push(args.brief ? renderBrief(exp, { color }) : renderExplanation(exp, { color }));
-  }
+  const chunks = distinct(results).map((exp) =>
+    args.brief ? renderBrief(exp, { color }) : renderExplanation(exp, { color }),
+  );
   process.stdout.write(chunks.join("\n"));
   return args.open ? openPull(results) : 0;
 }

@@ -54,7 +54,7 @@ class Painter {
   cyan = (t: string) => this.wrap(ANSI.cyan, t);
 }
 
-function formatDate(value: string | number | null): string {
+export function formatDate(value: string | number | null): string {
   if (value == null) return "";
   const date = typeof value === "number" ? new Date(value * 1000) : new Date(value);
   if (Number.isNaN(date.getTime())) return "";
@@ -84,7 +84,7 @@ function wrapText(text: string, width: number, indent: string): string[] {
 }
 
 /** Trim the noise markdown adds to a short terminal quote. */
-function tidyBody(body: string): string {
+export function tidyBody(body: string): string {
   return body
     .replace(/\r/g, "")
     .replace(/<!--[\s\S]*?-->/g, "")
@@ -191,6 +191,16 @@ export function renderExplanation(exp: LineExplanation, options: RenderOptions =
 
   out.push("");
   return out.join("\n");
+}
+
+/** Collapse a range to one entry per distinct commit, PR and conversation. */
+export function distinct(results: LineExplanation[]): LineExplanation[] {
+  const seen = new Set<string>();
+  return results.filter((exp) => {
+    const threads = exp.threads.map((t) => t.comments[0]?.id).join(",");
+    const key = `${exp.resolution.commit.sha}:${exp.pull?.number ?? ""}:${threads}`;
+    return !seen.has(key) && seen.add(key);
+  });
 }
 
 /** The short view: one line each for commit, PR and issues, then one comment. */
