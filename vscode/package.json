@@ -1,0 +1,73 @@
+{
+  "name": "blamewhy",
+  "displayName": "blamewhy",
+  "description": "See why a line of code exists: its real commit, pull request, linked issue and review comments.",
+  "version": "0.1.0",
+  "publisher": "blamewhy",
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/extension.cjs",
+  "icon": "media/icon.png",
+  "galleryBanner": { "color": "#0d1117", "theme": "dark" },
+  "engines": { "vscode": "^1.95.0" },
+  "categories": ["SCM Providers", "Other"],
+  "keywords": ["git", "blame", "github", "pull request", "code review"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/neeelbhavsar/blamewhy.git",
+    "directory": "vscode"
+  },
+  "homepage": "https://github.com/neeelbhavsar/blamewhy#readme",
+  "bugs": { "url": "https://github.com/neeelbhavsar/blamewhy/issues" },
+  "files": ["dist/extension.cjs", "media/icon.png", "README.md", "CHANGELOG.md", "LICENSE"],
+  "extensionKind": ["workspace"],
+  "activationEvents": ["onStartupFinished"],
+  "capabilities": {
+    "virtualWorkspaces": false,
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "blamewhy runs git in the folder, which can run programs set in the folder's git config."
+    }
+  },
+  "contributes": {
+    "commands": [
+      { "command": "blamewhy.showLine", "category": "blamewhy", "title": "Why Is This Line Here?" },
+      { "command": "blamewhy.diff", "category": "blamewhy", "title": "Explain My Uncommitted Changes" },
+      { "command": "blamewhy.diffBranch", "category": "blamewhy", "title": "Explain Changes Since a Branch..." },
+      { "command": "blamewhy.signIn", "category": "blamewhy", "title": "Sign In to GitHub" }
+    ],
+    "menus": {
+      "editor/context": [
+        { "command": "blamewhy.showLine", "when": "resourceScheme == file", "group": "navigation@90" }
+      ],
+      "commandPalette": [
+        { "command": "blamewhy.showLine", "when": "resourceScheme == file" }
+      ]
+    },
+    "configuration": {
+      "title": "blamewhy",
+      "properties": {
+        "blamewhy.hover.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show why a line is there when you hover over it."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "esbuild src/extension.ts --bundle --platform=node --format=cjs --target=node20 --external:vscode --outfile=dist/extension.cjs --define:import.meta.url=__moduleUrl --banner:js=\"const __moduleUrl = require('node:url').pathToFileURL(__filename).href;\"",
+    "typecheck": "tsc -p tsconfig.json",
+    "test:editor": "npm run build && node tests/run.mjs",
+    "vscode:prepublish": "npm run typecheck && npm run build",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/vscode": "~1.95.0",
+    "@vscode/test-electron": "^2.4.1",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.7.2"
+  }
+}

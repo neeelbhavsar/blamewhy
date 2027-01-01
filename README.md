@@ -167,6 +167,7 @@ blamewhy/
 │   ├── git/          Runs git and reads blame output
 │   ├── forge/        Talks to GitHub: login, API requests
 │   └── index.ts      Public exports, for using blamewhy as a library
+├── vscode/           VS Code extension, built on src/
 ├── tests/            Tests
 ├── docs/             How it works, in depth
 └── .github/          CI: tests on Linux, macOS and Windows

@@ -32,11 +32,24 @@ don't need a token or a network connection.
 | `src/core/` | Logic that doesn't print anything |
 | `src/git/` | Running git and reading its output |
 | `src/forge/` | GitHub and other hosts |
+| `vscode/` | The VS Code extension, which reuses `src/` |
 | `tests/` | Tests, in the folder matching the source |
 
 [How blamewhy works](docs/how-it-works.md) explains the design.
 
 To use your local copy as the `blamewhy` command, run `npm run build` and `npm link`.
+
+## VS Code extension
+
+It has its own `package.json`. Run `npm install` in `vscode/`, then:
+
+| Command | What it does |
+|---|---|
+| `npm run typecheck` | Check types |
+| `npm run test:editor` | Run tests inside a real VS Code. A window opens briefly |
+| `npm run package` | Build a `.vsix` file you can install |
+
+`test:editor` downloads a copy of VS Code, unless `VSCODE_PATH` points to one.
 
 ## Pull requests
 
