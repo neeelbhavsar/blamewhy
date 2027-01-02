@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3
+
+- New **Show Line History**: every meaningful change to a line, newest first, with the pull
+  request behind each one. Right-click a line, or use the link in the hover.
+
 ## 0.1.2
 
 - Fixed a failed lookup, or the wrong commit, for lines that were reformatted and later moved.

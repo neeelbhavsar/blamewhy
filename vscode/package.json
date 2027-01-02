@@ -2,7 +2,7 @@
   "name": "blamewhy",
   "displayName": "blamewhy",
   "description": "See why a line of code exists: its real commit, pull request, linked issue and review comments.",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publisher": "blamewhy",
   "license": "MIT",
   "type": "module",
@@ -63,6 +63,11 @@
         "title": "Why Is This Line Here?"
       },
       {
+        "command": "blamewhy.showHistory",
+        "category": "blamewhy",
+        "title": "Show Line History"
+      },
+      {
         "command": "blamewhy.diff",
         "category": "blamewhy",
         "title": "Explain My Uncommitted Changes"
@@ -84,11 +89,20 @@
           "command": "blamewhy.showLine",
           "when": "resourceScheme == file",
           "group": "navigation@90"
+        },
+        {
+          "command": "blamewhy.showHistory",
+          "when": "resourceScheme == file",
+          "group": "navigation@91"
         }
       ],
       "commandPalette": [
         {
           "command": "blamewhy.showLine",
+          "when": "resourceScheme == file"
+        },
+        {
+          "command": "blamewhy.showHistory",
           "when": "resourceScheme == file"
         }
       ]

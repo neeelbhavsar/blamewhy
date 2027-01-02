@@ -6,6 +6,8 @@ const MAX_QUOTE = 400;
 export interface HoverOptions {
   /** `command:` link that opens the full details. */
   detailsLink: string;
+  /** `command:` link that opens every change to the line. */
+  historyLink: string;
   /** `command:` link to sign in, when there is no GitHub token. */
   signInLink?: string;
 }
@@ -82,7 +84,10 @@ export function hoverMarkdown(exp: LineExplanation, options: HoverOptions): stri
     if (message) parts.push(quote(message));
   }
 
-  const links = [`[Show details](${options.detailsLink})`];
+  const links = [
+    `[Show details](${options.detailsLink})`,
+    `[Show history](${options.historyLink})`,
+  ];
   if (options.signInLink) links.push(`[Sign in to GitHub to see pull requests](${options.signInLink})`);
   parts.push(links.join(" · "));
   return parts.join("\n\n");
