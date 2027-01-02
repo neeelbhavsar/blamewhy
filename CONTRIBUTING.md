@@ -58,3 +58,18 @@ It has its own `package.json`. Run `npm install` in `vscode/`, then:
 3. Run `npm run typecheck` and `npm test`.
 4. Open a pull request that says what changed and **why**. This project depends on good PR
    descriptions!
+
+## Releasing
+
+For maintainers. To release the command-line tool:
+
+1. In a pull request, run `npm version <new version> --no-git-tag-version`, then merge it.
+2. Publish a GitHub release from `main`, with the tag `v<new version>`.
+
+[`publish.yml`](.github/workflows/publish.yml) then tests the package and publishes it to
+npm. It stops if the tag doesn't match `package.json` or isn't on `main`, and it ignores
+pre-releases.
+
+The VS Code extension has its own version and is uploaded by hand: run `npm run package` in
+`vscode/`, then upload the `.vsix` file to the
+[Marketplace](https://marketplace.visualstudio.com/manage).
