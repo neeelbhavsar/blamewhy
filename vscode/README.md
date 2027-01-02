@@ -15,6 +15,8 @@ linked issue, and what reviewers said about that line.
   skipped.
 - **Right-click → Why Is This Line Here?** opens the full details beside your code. Select
   several lines to ask about all of them.
+- **Right-click → Show Line History** lists every meaningful change to the line, newest
+  first, with the pull request behind each one.
 - **Explain My Uncommitted Changes** shows why the lines you're editing or deleting were
   there, before you commit.
 - **Explain Changes Since a Branch...** does the same for your whole branch.

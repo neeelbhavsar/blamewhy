@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import * as vscode from "vscode";
-import { distinct, renderDiff, renderExplanation } from "../../src/cli/render.js";
+import { distinct, renderDiff, renderExplanation, renderHistory } from "../../src/cli/render.js";
 import type { LineExplanation } from "../../src/core/explain.js";
 import { resolveCredential } from "../../src/forge/auth.js";
 import { hoverMarkdown } from "./hover.js";
@@ -103,16 +103,28 @@ export function activate(context: vscode.ExtensionContext): void {
   const signInHint = (needed: boolean): string =>
     needed ? '\n  ! Run "blamewhy: Sign In to GitHub" to see pull requests and comments\n' : "";
 
-  const showLine = async (target?: unknown): Promise<void> => {
+  /** The lines a command is about: a hover link's line, or the selection. */
+  const locate = async (
+    target: unknown,
+  ): Promise<{ doc: vscode.TextDocument; first: number; last: number } | null> => {
     const at = parseTarget(target);
     const editor = vscode.window.activeTextEditor;
     const doc = at ? await vscode.workspace.openTextDocument(at.file) : editor?.document;
     if (!doc || doc.uri.scheme !== "file") {
       void vscode.window.showInformationMessage("blamewhy: open a file first.");
-      return;
+      return null;
     }
-    const first = at?.line ?? editor!.selection.start.line;
-    const last = at?.line ?? editor!.selection.end.line;
+    return {
+      doc,
+      first: at?.line ?? editor!.selection.start.line,
+      last: at?.line ?? editor!.selection.end.line,
+    };
+  };
+
+  const showLine = async (target?: unknown): Promise<void> => {
+    const found = await locate(target);
+    if (!found) return;
+    const { doc, first, last } = found;
     if (last - first >= MAX_LINES) {
       void vscode.window.showInformationMessage(`blamewhy: select at most ${MAX_LINES} lines.`);
       return;
@@ -128,6 +140,26 @@ export function activate(context: vscode.ExtensionContext): void {
         .join("\n");
       const label = first === last ? `line ${first + 1}` : `lines ${first + 1}-${last + 1}`;
       await show(`Why ${path.basename(doc.uri.fsPath)} ${label}`, text + signInHint(needsSignIn));
+    });
+  };
+
+  /** History follows one line, so a selection means its first. */
+  const showHistory = async (target?: unknown): Promise<void> => {
+    const found = await locate(target);
+    if (!found) return;
+    const { doc, first } = found;
+
+    await run("looking for earlier changes", async () => {
+      const [line] = await onDisk(doc, [first]);
+      if (line === undefined) throw new Error("this line is not saved yet, so git can't see it");
+      const { value, needsSignIn } = await service.history(doc.uri.fsPath, line);
+      const name = path.basename(doc.uri.fsPath);
+      await show(
+        `History of ${name} line ${first + 1}`,
+        renderHistory(`${name}:${first + 1}`, value, { color: false, width: WIDTH }) +
+          (value.more ? "\n  ! older changes are not shown\n" : "") +
+          signInHint(needsSignIn),
+      );
     });
   };
 
@@ -174,16 +206,17 @@ export function activate(context: vscode.ExtensionContext): void {
         const [line] = await onDisk(doc, [position.line]);
         if (line === undefined) return undefined;
         const { value, needsSignIn } = await lookUp(doc.uri.fsPath, line);
+        const target = { file: doc.uri.fsPath, line: position.line };
         const text = hoverMarkdown(value[0]!, {
-          detailsLink: commandLink("blamewhy.showLine", {
-            file: doc.uri.fsPath,
-            line: position.line,
-          }),
+          detailsLink: commandLink("blamewhy.showLine", target),
+          historyLink: commandLink("blamewhy.showHistory", target),
           ...(needsSignIn ? { signInLink: commandLink("blamewhy.signIn") } : {}),
         });
         if (!text) return undefined;
         const markdown = new vscode.MarkdownString(text);
-        markdown.isTrusted = { enabledCommands: ["blamewhy.showLine", "blamewhy.signIn"] };
+        markdown.isTrusted = {
+          enabledCommands: ["blamewhy.showLine", "blamewhy.showHistory", "blamewhy.signIn"],
+        };
         return new vscode.Hover(markdown);
       } catch (err) {
         // Most often a file git doesn't track. A hover is no place for errors.
@@ -202,6 +235,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.workspace.onDidCloseTextDocument((doc) => pages.delete(doc.uri.toString())),
     vscode.authentication.onDidChangeSessions((e) => e.provider.id === "github" && forget()),
     vscode.commands.registerCommand("blamewhy.showLine", showLine),
+    vscode.commands.registerCommand("blamewhy.showHistory", showHistory),
     vscode.commands.registerCommand("blamewhy.diff", () => showDiff()),
     vscode.commands.registerCommand("blamewhy.diffBranch", async () => {
       const branch = await vscode.window.showInputBox({

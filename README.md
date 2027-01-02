@@ -82,6 +82,7 @@ command-line tool.
 
 - **Hover over a line** to see its commit, pull request, issue and review comment.
 - **Right-click → Why Is This Line Here?** to open the full details beside your code.
+- **Right-click → Show Line History** to see every meaningful change to the line.
 - **Explain My Uncommitted Changes** to see why the lines you're changing were there.
 
 To see pull requests, run **blamewhy: Sign In to GitHub** from the Command Palette. You can

@@ -29,8 +29,7 @@ const tests = {
     await editor.edit((e) => e.insert(new vscode.Position(0, 0), "// new\n"));
     assert.ok(doc.isDirty);
     assert.doesNotMatch(await hoverText(doc.uri, 0), /Show details/);
-    assert.match(await hoverText(doc.uri, 3), /cap retries/);
-    await vscode.commands.executeCommand("workbench.action.files.revert");
+    assert.match(await hoverText(doc.uri, 2), /cap retries/);
   },
   async "hover can be turned off"(doc) {
     const config = vscode.workspace.getConfiguration("blamewhy");
@@ -42,6 +41,24 @@ const tests = {
     editor.selection = new vscode.Selection(1, 0, 1, 0);
     await vscode.commands.executeCommand("blamewhy.showLine");
     assert.match(page(), /pay\.js:2[\s\S]*Stripe bans clients that retry more\./);
+  },
+  async "the history command lists every change to the line"(_doc, editor) {
+    editor.selection = new vscode.Selection(1, 0, 1, 0);
+    await vscode.commands.executeCommand("blamewhy.showHistory");
+    assert.match(page(), /pay\.js:2 {2}2 changes[\s\S]*- const limit = 10;[\s\S]*cap retries[\s\S]*send payments/);
+  },
+  async "the history link in a hover opens that line"(doc) {
+    const link = /\[Show history\]\(command:blamewhy\.showHistory\?([^)]+)\)/;
+    const [, args] = (await hoverText(doc.uri, 2)).match(link);
+    await vscode.commands.executeCommand("blamewhy.showHistory", ...JSON.parse(decodeURIComponent(args)));
+    assert.match(page(), /pay\.js:3 {2}1 change,[\s\S]*send payments/);
+  },
+  async "history of an unsaved line opens nothing"(_doc, editor) {
+    const before = page();
+    await editor.edit((e) => e.insert(new vscode.Position(0, 0), "// new\n"));
+    editor.selection = new vscode.Selection(0, 0, 0, 0);
+    await vscode.commands.executeCommand("blamewhy.showHistory");
+    assert.equal(page(), before);
   },
   async "the diff command explains changed lines"(doc) {
     fs.writeFileSync(file, "const url = 1;\nconst limit = 50;\nsend(url);\n");
@@ -62,6 +79,11 @@ exports.run = async () => {
     } catch (err) {
       failed++;
       console.log(`FAILED - ${name}\n${err.stack}`);
+    }
+    // Undo unsaved edits, so one failure can't break the tests after it.
+    if (doc.isDirty) {
+      await vscode.window.showTextDocument(doc, vscode.ViewColumn.One);
+      await vscode.commands.executeCommand("workbench.action.files.revert");
     }
   }
   if (failed) throw new Error(`${failed} editor tests failed`);

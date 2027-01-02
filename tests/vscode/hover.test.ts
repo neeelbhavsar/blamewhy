@@ -30,7 +30,7 @@ function explanation(over: Partial<LineExplanation> = {}, chain = [step()]): Lin
 
 const pull = (over: object = {}) =>
   ({ number: 412, title: "Retry", url: "https://github.com/a/b/pull/412", linkedIssues: [], ...over }) as never;
-const options = { detailsLink: "command:details" };
+const options = { detailsLink: "command:details", historyLink: "command:history" };
 
 describe("hoverMarkdown", () => {
   it("shows the commit, PR and details link", () => {
@@ -38,6 +38,7 @@ describe("hoverMarkdown", () => {
     expect(text).toContain("`d4e5f6a`");
     expect(text).toContain("](https://github.com/a/b/pull/412)");
     expect(text).toContain("[Show details](command:details)");
+    expect(text).toContain("[Show history](command:history)");
     expect(text).not.toContain("Sign in");
   });
 
@@ -75,8 +76,8 @@ describe("hoverMarkdown", () => {
       options,
     )!;
     const unescaped = text.replace(/\\[^\w\s]/g, "");
-    expect(unescaped.match(/\]\(/g)).toHaveLength(1); // only "Show details"
-    expect(unescaped).not.toMatch(/!\[|<img|https:|command:(?!details)/);
+    expect(unescaped.match(/\]\(/g)).toHaveLength(2); // only "Show details" and "Show history"
+    expect(unescaped).not.toMatch(/!\[|<img|https:|command:(?!details|history)/);
   });
 });
 

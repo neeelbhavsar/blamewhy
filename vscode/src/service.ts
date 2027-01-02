@@ -2,6 +2,7 @@ import path from "node:path";
 import { openCache } from "../../src/core/cache.js";
 import { diffBase, explainDiff, type DiffExplanation } from "../../src/core/diff.js";
 import { explainLines, type ExplainContext, type LineExplanation } from "../../src/core/explain.js";
+import { explainHistory, type LineHistory } from "../../src/core/history.js";
 import { GitHubForge } from "../../src/forge/github.js";
 import { getRemote, repoContext, toRepoRelative } from "../../src/git/git.js";
 
@@ -20,6 +21,21 @@ export class Service {
     return this.inRepo(path.dirname(file), (root, ctx) =>
       explainLines(root, toRepoRelative(root, file), lines, ctx),
     );
+  }
+
+  /** Every meaningful change to a one-based line of a file on disk. */
+  async history(file: string, line: number): Promise<Result<LineHistory>> {
+    return this.inRepo(path.dirname(file), async (root, ctx) => {
+      const history = await explainHistory(root, toRepoRelative(root, file), line, ctx);
+      if (ctx.forgeDown) {
+        // When GitHub is unreachable, say so once rather than under every change.
+        const { message } = ctx.forgeDown;
+        for (const { explanation } of history.changes.slice(1)) {
+          explanation.warnings = explanation.warnings.filter((w) => !w.endsWith(message));
+        }
+      }
+      return history;
+    });
   }
 
   /** Explain uncommitted changes, or everything since leaving `against`. */
