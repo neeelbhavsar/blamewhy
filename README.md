@@ -95,6 +95,7 @@ blamewhy src/payments.ts:142             # one line
 blamewhy src/payments.ts:140-160         # a range of lines
 blamewhy src/payments.ts:142 --brief     # short view
 blamewhy src/payments.ts:142 --history   # every change to the line
+blamewhy --deleted "retry("              # when and why this code was removed
 blamewhy src/payments.ts:142 --open      # also open the PR in your browser
 blamewhy src/payments.ts:142 --json      # for scripts
 ```
@@ -146,6 +147,29 @@ Changed
 
 <sub>Example output with made-up data.</sub>
 
+### Find out why code was removed
+
+`git blame` can only show lines that still exist. `--deleted` finds the commits that removed
+some code, newest first, with the pull request behind each.
+
+```bash
+blamewhy --deleted "verifySignature("               # search the whole repository
+blamewhy --deleted "verifySignature(" src/webhooks  # only this file or folder
+```
+
+```text
+Deleted from src/webhooks/stripe.ts:31
+  - verifySignature(request.headers, body);
+  a1b2c3d  refactor: verify webhooks at the gateway  Priya Shah · 2 Nov 2023
+  PR #437  Verify webhooks at the gateway  https://github.com/acme/web/pull/437
+     Every webhook now passes through the gateway, which checks signatures.
+```
+
+<sub>Example output with made-up data.</sub>
+
+The file can be gone too. Code that only moved or was reformatted isn't counted as removed.
+Capital letters and spaces must match.
+
 <details>
 <summary><b>All options</b></summary>
 
@@ -153,6 +177,7 @@ Changed
 |---|---|
 | `--brief` | Short view: commit, PR, issues and the first comment |
 | `--history` | Every meaningful change to one line, newest first |
+| `--deleted <code>` | The commits that removed this code, newest first |
 | `--open` | Also open the pull request in your browser |
 | `--json` | Machine-readable output |
 | `--rev <rev>` | Look at this revision instead of the working tree |

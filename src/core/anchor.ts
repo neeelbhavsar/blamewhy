@@ -16,6 +16,8 @@ export interface AnchoredThread {
 export interface AnchorOptions {
   /** How far off a comment can land and still be shown. Default 5. */
   proximity?: number;
+  /** Only comments on this side of the diff. LEFT is the version before. */
+  side?: "LEFT" | "RIGHT";
 }
 
 /** Group a flat comment list into threads via `inReplyToId`. */
@@ -72,7 +74,7 @@ export function anchorComments(
   line: number,
   options: AnchorOptions = {},
 ): AnchoredThread[] {
-  const { proximity = 5 } = options;
+  const { proximity = 5, side } = options;
   const threads: AnchoredThread[] = [];
 
   for (const group of groupThreads(comments)) {
@@ -82,6 +84,7 @@ export function anchorComments(
     const range = rangeOf(anchored);
     if (!range) continue;
     if (!samePath(anchored.path, paths)) continue;
+    if (side && anchored.side !== side) continue;
 
     let relevance: Relevance;
     let distance: number;

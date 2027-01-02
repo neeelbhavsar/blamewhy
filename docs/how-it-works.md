@@ -9,6 +9,7 @@ For the short version, see the [README](../README.md#how-it-works).
 | Blame the line and walk back | [`src/core/resolve.ts`](../src/core/resolve.ts) |
 | Find the lines a diff touches | [`src/core/diff.ts`](../src/core/diff.ts) |
 | Follow one line through its changes | [`src/core/history.ts`](../src/core/history.ts) |
+| Find removed code | [`src/core/deleted.ts`](../src/core/deleted.ts) |
 | Decide if a commit is noise | [`src/core/noise.ts`](../src/core/noise.ts) |
 | Get the PR from GitHub | [`src/forge/github.ts`](../src/forge/github.ts) |
 | Match comments to the line | [`src/core/anchor.ts`](../src/core/anchor.ts) |
@@ -86,6 +87,19 @@ After finding the commit that wrote a line, `--history` looks at what that commi
 Similarity is the share of letter pairs two lines have in common, ignoring spacing and quote
 style. Commits that only changed those, or a trailing comma, are left out. It's a judgement call, so a line that was completely rewritten counts as new. At most
 20 changes are shown.
+
+## `--deleted`
+
+1. **Find candidates.** `git log -S` lists commits that changed how often the code appears.
+2. **Compare each commit's whole diff**, ignoring spacing, quote style and separators. If the
+   code was removed more often than it was added, the commit removed it. Otherwise it only
+   moved or was reformatted.
+3. **Say what happened.** If the commit put a similar line in its place, the line was changed.
+   Otherwise it was deleted.
+
+Review comments are matched against the old side of the diff, where removed lines are. It
+reads at most 200 commits and shows at most 5 removals. Code removed while resolving a merge
+conflict isn't found, because `git log` doesn't look inside merge commits.
 
 ## Caching
 
