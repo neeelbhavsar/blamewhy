@@ -36,9 +36,9 @@ const MAX_CHANGES = 20;
 const MAX_STEPS = 100;
 const PARALLEL_LOOKUPS = 4;
 /** How alike two lines must be to count as the same line, edited. */
-const SAME_LINE = 0.6;
+export const SAME_LINE = 0.6;
 /** Less is enough when a commit swapped exactly one line for one other. */
-const SAME_LINE_ALONE = 0.35;
+export const SAME_LINE_ALONE = 0.35;
 
 /** Share of letter pairs two lines have in common: 1 is identical, 0 unrelated. */
 export function likeness(a: string, b: string): number {

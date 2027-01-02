@@ -26,6 +26,8 @@ export interface LineExplanation {
 
 export interface ExplainOptions extends ResolveOptions {
   proximity?: number;
+  /** Only match comments on this side of the diff. */
+  side?: "LEFT" | "RIGHT";
 }
 
 /** A squash this big means line-level attribution is mostly guesswork. */
@@ -202,6 +204,6 @@ async function attachPull(
     detail.reviewComments,
     paths.filter(Boolean),
     resolution.blame.originalLine,
-    { proximity: options.proximity ?? 5 },
+    { proximity: options.proximity ?? 5, ...(options.side ? { side: options.side } : {}) },
   );
 }

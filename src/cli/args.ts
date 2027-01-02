@@ -1,4 +1,5 @@
 import { createRequire } from "node:module";
+import { normalizeBlock } from "../core/noise.js";
 
 const require = createRequire(import.meta.url);
 
@@ -14,6 +15,8 @@ export interface Args {
   json: boolean;
   brief: boolean;
   history: boolean;
+  /** Code to look for with --deleted. */
+  deleted: string | undefined;
   open: boolean;
   cache: boolean;
   verbose: boolean;
@@ -31,12 +34,14 @@ export const USAGE = `blamewhy ${VERSION} — git blame tells you who. blamewhy 
 Usage
   blamewhy <file>:<line>
   blamewhy <file>:<start>-<end>
+  blamewhy --deleted <code> [<file or folder>]
   blamewhy diff             why the lines you are changing were there
   blamewhy diff <branch>    the same, for everything since you left <branch>
 
 Options
   --brief             short view: commit, PR, issues and the first comment
   --history           every meaningful change to one line, newest first
+  --deleted <code>    which commits removed this code, and why
   --open              also open the pull request in your browser
   --json              machine-readable output
   --no-cache          bypass the on-disk cache in .git/blamewhy/
@@ -72,6 +77,7 @@ export function parseArgs(argv: string[]): Args {
     json: false,
     brief: false,
     history: false,
+    deleted: undefined,
     open: false,
     cache: true,
     verbose: false,
@@ -95,6 +101,13 @@ export function parseArgs(argv: string[]): Args {
         break;
       case "--history":
         args.history = true;
+        break;
+      case "--deleted":
+        // Code may start with a dash, so the next argument is taken as it is.
+        args.deleted = argv[++i]?.trim();
+        if (!args.deleted || !normalizeBlock([args.deleted]) || /[\r\n]/.test(args.deleted)) {
+          throw new UsageError('--deleted needs one line of code, such as --deleted "retry("');
+        }
         break;
       case "--open":
         args.open = true;
@@ -150,6 +163,15 @@ export function parseArgs(argv: string[]): Args {
     if (args.diff) throw new UsageError("--history works on a line, not with diff");
     if (args.open) throw new UsageError("--history and --open cannot be combined");
     if (args.brief) throw new UsageError("--history is already brief; leave out --brief");
+  }
+  if (args.deleted !== undefined) {
+    if (args.diff) throw new UsageError("--deleted searches history, and can't be used with diff");
+    if (args.history) throw new UsageError("--deleted and --history cannot be combined");
+    if (args.open) throw new UsageError("--deleted and --open cannot be combined");
+    if (args.brief) throw new UsageError("--deleted is already brief; leave out --brief");
+    if (args.target && /:\d+(-\d+)?$/.test(args.target)) {
+      throw new UsageError("--deleted takes a file or folder, without a line number");
+    }
   }
   if (args.diff && args.rev) throw new UsageError("diff does not take --rev; use: diff <commit>");
   if (args.diff && args.open) throw new UsageError("--open works on a line, not with diff");

@@ -1,11 +1,12 @@
 export { blame, parsePorcelain, type BlameLine } from "./git/blame.js";
 export { explainHistory, resolveHistory, type LineChange, type LineHistory } from "./core/history.js";
+export { explainDeleted, findRemovals, type Deletions, type Removal } from "./core/deleted.js";
 export { resolveLine, resolveLines, mapLineThroughHunks, parseHunks, type Resolution, type ChainStep } from "./core/resolve.js";
 export { classifyNoise, normalizeCode, type NoiseVerdict } from "./core/noise.js";
 export { anchorComments, groupThreads, type AnchoredThread } from "./core/anchor.js";
 export { explainLine, explainLines, type LineExplanation } from "./core/explain.js";
 export { diffBase, explainDiff, touchedLines, type DiffExplanation } from "./core/diff.js";
-export { renderBrief, renderDiff, renderHistory, renderExplanation } from "./cli/render.js";
+export { renderBrief, renderDeleted, renderDiff, renderHistory, renderExplanation } from "./cli/render.js";
 export { GitHubForge, ForgeError } from "./forge/github.js";
 export type { Forge, PullDetail, ReviewComment, RepoRef } from "./forge/types.js";
 export { openCache, type Cache } from "./core/cache.js";

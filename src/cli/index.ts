@@ -4,6 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveCredential } from "../forge/auth.js";
 import { openCache } from "../core/cache.js";
+import { explainDeleted, type Deletions } from "../core/deleted.js";
 import { diffBase, explainDiff, type DiffExplanation } from "../core/diff.js";
 import { explainHistory, type LineHistory } from "../core/history.js";
 import { explainLines, type ExplainContext, type LineExplanation } from "../core/explain.js";
@@ -12,7 +13,7 @@ import type { Forge, RepoRef } from "../forge/types.js";
 import { getRemote, GitError, repoContext, toRepoRelative } from "../git/git.js";
 import { parseArgs, parseTarget, USAGE, UsageError, VERSION, type Args, type Target } from "./args.js";
 import { openUrl } from "./open.js";
-import { distinct, renderBrief, renderDiff, renderHistory, renderExplanation, supportsColor } from "./render.js";
+import { distinct, renderBrief, renderDeleted, renderDiff, renderHistory, renderExplanation, supportsColor } from "./render.js";
 
 function jsonSafe(exp: LineExplanation): unknown {
   return {
@@ -61,6 +62,7 @@ async function main(argv: string[]): Promise<number> {
     return 0;
   }
   if (args.diff) return runDiff(args);
+  if (args.deleted !== undefined) return runDeleted(args, args.deleted);
   if (!args.target) {
     process.stderr.write(USAGE);
     return 2;
@@ -202,6 +204,50 @@ async function runHistory(
   process.stdout.write(renderHistory(`${file}:${target.start}`, history, { color }));
   for (const w of warnings) process.stdout.write(`\n  ! ${w}\n`);
   return 0;
+}
+
+/** `--deleted`: the commits that removed some code. */
+async function runDeleted(args: Args, text: string): Promise<number> {
+  const target = path.resolve(args.target ?? ".");
+  // The file, and even its folder, may be long gone.
+  let existing = target;
+  while (!fs.existsSync(existing)) existing = path.dirname(existing);
+  const folder = fs.statSync(existing).isDirectory() ? existing : path.dirname(existing);
+  const { root, gitDir } = await repoContext(folder);
+  const inside = toRepoRelative(root, existing);
+  const gone = path.relative(existing, target).split(path.sep).join("/");
+  const scope = args.target ? [inside, gone].filter(Boolean).join("/") : "";
+
+  const { ctx, warnings } = await connect(root, gitDir, args);
+  let found: Deletions;
+  try {
+    found = await explainDeleted(root, text, ctx, {
+      path: scope,
+      proximity: args.proximity,
+      ...(args.rev ? { rev: args.rev } : {}),
+    });
+  } finally {
+    ctx.cache.close();
+  }
+  if (found.more) warnings.push("older removals may not be shown");
+
+  if (args.json) {
+    const removals = found.removals.map(({ before, after, others, explanation }) => ({
+      before,
+      after,
+      others,
+      ...(jsonSafe(explanation) as object),
+    }));
+    const payload = { text, removals, present: found.present, uncommitted: found.uncommitted, more: found.more, warnings };
+    process.stdout.write(`${JSON.stringify(payload, null, 2)}\n`);
+  } else {
+    liftForgeWarning(ctx, warnings, found.removals.map((removal) => removal.explanation));
+    process.stdout.write(
+      renderDeleted(text, found, { color: args.color ?? supportsColor(), scope }),
+    );
+    if (found.removals.length > 0) for (const w of warnings) process.stdout.write(`\n  ! ${w}\n`);
+  }
+  return found.removals.length > 0 ? 0 : 1;
 }
 
 /** `blamewhy diff`: why the lines being edited or deleted were there. */

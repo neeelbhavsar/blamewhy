@@ -1,4 +1,5 @@
 import type { AnchoredThread } from "../core/anchor.js";
+import type { Deletions } from "../core/deleted.js";
 import type { DiffExplanation } from "../core/diff.js";
 import type { LineHistory } from "../core/history.js";
 import type { LineExplanation } from "../core/explain.js";
@@ -9,6 +10,8 @@ export interface RenderOptions {
   unicode?: boolean;
   /** Replaces the `file:line` heading of the brief view. */
   heading?: string;
+  /** In the brief view, show the commit or PR message when there is no comment. */
+  message?: boolean;
   /** Terminal width for wrapping quoted comment bodies. */
   width?: number;
 }
@@ -228,6 +231,9 @@ export function renderBrief(exp: LineExplanation, options: RenderOptions = {}): 
     if (thread && comment) {
       const where = thread.relevance === "direct" ? "" : ` ${c.dim(`(${thread.distance} away)`)}`;
       out.push(`  ${c.bold(comment.author)}${where}:`, ...excerpt(comment.body, width, "     ", 3));
+    } else if (options.message) {
+      const message = tidyCommitBody(exp.commitBody) || tidyBody(exp.pull?.body ?? "");
+      if (message) out.push(...excerpt(message, width, "     ", ISSUE_LINES));
     }
     for (const warning of exp.warnings) out.push(`  ${c.yellow("!")} ${c.dim(warning)}`);
   }
@@ -252,6 +258,41 @@ export function renderDiff(diff: DiffExplanation, options: RenderOptions = {}): 
     return renderBrief(group.explanation, { ...options, color, width, heading });
   });
   return [`${c.dim(intro)}\n`, ...sections].join("\n");
+}
+
+/** The commits that removed some code, for `--deleted`. */
+export function renderDeleted(
+  text: string,
+  found: Deletions,
+  options: RenderOptions & { scope?: string } = {},
+): string {
+  const color = options.color ?? supportsColor();
+  const c = new Painter(color);
+  const width = Math.min(Math.max(options.width ?? process.stdout.columns ?? 80, 60), 100);
+  const clip = (code: string): string => {
+    const line = code.trim();
+    return line.length > width - 6 ? `${line.slice(0, width - 9)}...` : line;
+  };
+  const still = found.present
+    ? `This code is still in ${found.present.file}:${found.present.line}.\n`
+    : found.uncommitted
+      ? `Your uncommitted changes remove it from ${found.uncommitted.file}:${found.uncommitted.line}.\n`
+      : "";
+  if (found.removals.length === 0) {
+    const where = options.scope ? ` from ${options.scope}` : "";
+    return `No commit removed "${clip(text)}"${where}.\n${still}`;
+  }
+
+  const sections = found.removals.map(({ file, line, before, after, others, explanation }) => {
+    const more = others > 0 ? ` and ${others} more place${others === 1 ? "" : "s"}` : "";
+    const heading = [
+      c.bold(`${after === null ? "Deleted from" : "Changed in"} ${file}:${line}${more}`),
+      `  ${c.red(`- ${clip(before)}`)}`,
+      ...(after === null ? [] : [`  ${c.green(`+ ${clip(after)}`)}`]),
+    ].join("\n");
+    return renderBrief(explanation, { ...options, color, width, heading, message: true });
+  });
+  return [...(still ? [still] : []), ...sections].join("\n");
 }
 
 /** Each meaningful change to one line, for `--history`. */

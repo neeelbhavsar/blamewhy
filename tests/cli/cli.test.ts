@@ -36,6 +36,19 @@ describe("parseArgs", () => {
     expect(() => parseArgs(["a.ts:1", "--history", "--brief"])).toThrow(/already brief/);
   });
 
+  it("reads --deleted, even for code that looks like an option", () => {
+    expect(parseArgs(["--deleted", " retry( ", "src"])).toMatchObject({ deleted: "retry(", target: "src" });
+    expect(parseArgs(["--deleted", "--force"])).toMatchObject({ deleted: "--force" });
+    for (const bad of [[], [" "], [";"], ["a\nb"]]) {
+      expect(() => parseArgs(["--deleted", ...bad])).toThrow(/needs one line of code/);
+    }
+    expect(() => parseArgs(["--deleted", "x", "a.ts:3"])).toThrow(/without a line number/);
+    expect(() => parseArgs(["diff", "--deleted", "x"])).toThrow(/with diff/);
+    expect(() => parseArgs(["--deleted", "x", "--history"])).toThrow(/cannot be combined/);
+    expect(() => parseArgs(["--deleted", "x", "--open"])).toThrow(/cannot be combined/);
+    expect(() => parseArgs(["--deleted", "x", "--brief"])).toThrow(/already brief/);
+  });
+
   it("rejects a missing --rev and contradictory output modes", () => {
     expect(() => parseArgs(["a.ts:1", "--rev"])).toThrow(/--rev needs/);
     expect(() => parseArgs(["a.ts:1", "--rev", "--json"])).toThrow(/--rev needs/);
